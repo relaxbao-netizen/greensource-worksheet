@@ -34,3 +34,31 @@ create policy ws_wo_all on public.ws_work_orders
 
 -- 讓前端 25 秒輪詢之外也能用即時訂閱（可選）：
 -- alter publication supabase_realtime add table public.ws_work_orders;
+
+
+-- ═══════════════════════════════════════════════════════════
+-- 工單狀態異動歷程（Work_Order_Logs）— 記錄誰在何時改了工單狀態
+-- 已建過上面的表也沒關係，整份重跑一次即可（都是 if not exists）。
+-- ═══════════════════════════════════════════════════════════
+create table if not exists public.ws_wo_logs (
+  id           text primary key,                 -- 前端產生的唯一 id
+  order_id     text,                             -- 對應 ws_work_orders.id
+  order_no     text,                             -- 工單編號（顯示用）
+  site         text,                             -- 案場（當下）
+  person       text,                             -- 維運人員（當下）
+  action       text,                             -- create=建立 / status=狀態變更 / delete=刪除
+  from_status  text,                             -- 原狀態（狀態變更時）
+  to_status    text,                             -- 新狀態
+  note         text,                             -- 備註（例：變更當下的執行結果）
+  actor        text,                             -- 操作者（右上「我是」；未選則記 未指定／管理者）
+  created_at   timestamptz default now()
+);
+
+create index if not exists ws_log_order_idx on public.ws_wo_logs (order_id);
+create index if not exists ws_log_time_idx  on public.ws_wo_logs (created_at);
+
+alter table public.ws_wo_logs enable row level security;
+
+drop policy if exists ws_log_all on public.ws_wo_logs;
+create policy ws_log_all on public.ws_wo_logs
+  for all using (true) with check (true);

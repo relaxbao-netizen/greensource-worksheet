@@ -243,6 +243,7 @@ table.t tr.clk{cursor:pointer;} table.t tr.clk:hover td{background:var(--g-l);}
 const SUPABASE_URL = 'https://tqczsusfovgasmdlifdk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRxY3pzdXNmb3ZnYXNtZGxpZmRrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODExMzE5MDYsImV4cCI6MjA5NjcwNzkwNn0.prkvN2iguEolMFe4fLew12nvSVNdJUKEmR_C3TIxcmg';
 const TABLE = 'ws_work_orders';
+const LOG_TABLE = 'ws_wo_logs';   // 工單狀態異動歷程
 
 const sb = (window.supabase && SUPABASE_URL)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
@@ -272,7 +273,7 @@ const ANNUAL_PLAN = [["北部","東安","東培龍潭",1279.46,"葉祐君",{"4":
 // App
 // ═══════════════════════════════════════════════════════════
 const App = {
-  state:{ page:'staff', wos:[], weekStart:null, ordFilter:'all', q:'', me:'', admin:false, cloud:false, addPrefill:null, editId:null },
+  state:{ page:'staff', wos:[], logs:[], weekStart:null, ordFilter:'all', q:'', me:'', admin:false, cloud:false, addPrefill:null, editId:null },
 
   async init(){
     this.state.me = localStorage.getItem('ws_me') || '';
@@ -289,9 +290,10 @@ const App = {
     this.renderOrdTabs();
     this.reportQuickSilent('thisMonth');
     await this.loadAll();
+    await this.loadLogs();
     this.renderAll();
     // 25 秒輪詢（多人即時同步）；開著視窗時暫停
-    setInterval(()=>{ if(!document.getElementById('ov').classList.contains('open')) this.loadAll().then(()=>this.renderAll()); }, 25000);
+    setInterval(()=>{ if(!document.getElementById('ov').classList.contains('open')) Promise.all([this.loadAll(),this.loadLogs()]).then(()=>this.renderAll()); }, 25000);
   },
 
   // ── 資料層：Supabase 為主、localStorage 為快取／離線備援 ──
@@ -337,6 +339,42 @@ const App = {
     this.state.wos = this.state.wos.filter(x=>x.id!==id); this.lsSet(this.state.wos); this.renderAll();
     if(sb){ try{ const {error}=await sb.from(TABLE).delete().eq('id',id); if(error) throw error; this.setCloud(true); }
       catch(e){ console.warn('[Supabase] 刪除失敗', e.message||e); this.setCloud(false); } }
+  },
+
+  // ── 工單狀態異動歷程（Work_Order_Logs）──
+  lsGetLogs(){ try{ return JSON.parse(localStorage.getItem('ws_logs')||'[]'); }catch(e){ return []; } },
+  lsSetLogs(a){ localStorage.setItem('ws_logs', JSON.stringify(a)); },
+  async loadLogs(){
+    if(sb){ try{ const {data,error}=await sb.from(LOG_TABLE).select('*').order('created_at',{ascending:false}).limit(3000);
+      if(error) throw error; this.state.logs=data||[]; this.lsSetLogs(this.state.logs); return; }
+      catch(e){ console.warn('[Supabase] 歷程讀取失敗（改用本機）', e.message||e); } }
+    this.state.logs = this.lsGetLogs();
+  },
+  actor(){ return this.state.me || (this.state.admin?'管理者':'未指定'); },
+  addLog(order, action, from_status, to_status, note){
+    const e={ id:this.uid(), order_id:order.id, order_no:order.order_no||'', site:order.site||'', person:order.person||'',
+      action, from_status:from_status||null, to_status:to_status||null, note:note||'', actor:this.actor(), created_at:this.nowIso() };
+    this.state.logs.unshift(e); this.lsSetLogs(this.state.logs);
+    if(sb){ sb.from(LOG_TABLE).insert(e).then(({error})=>{ if(error) console.warn('[Supabase] 歷程寫入失敗', error.message||error); }); }
+    return e;
+  },
+  logsFor(id){ return this.state.logs.filter(l=>l.order_id===id).sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||'')); },
+  statusLabel(s){ return s==='done'?'已執行':(s==='pending'?'待執行':(s||'—')); },
+  actionLabel(a){ return {create:'建立',status:'狀態變更',delete:'刪除'}[a]||a; },
+  historyHtml(id){
+    const logs=this.logsFor(id);
+    const rows = logs.length ? logs.map(l=>{
+      let desc;
+      if(l.action==='status') desc=`${this.statusLabel(l.from_status)} → <b style="color:${l.to_status==='done'?'#27ae60':'#e08a1e'}">${this.statusLabel(l.to_status)}</b>`;
+      else if(l.action==='create') desc=`建立工單（${this.statusLabel(l.to_status)}）`;
+      else if(l.action==='delete') desc='刪除工單';
+      else desc=this.actionLabel(l.action);
+      return `<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 2px;border-top:1px solid var(--line);font-size:12.5px">
+        <div>${desc}${l.note?` <span style="color:var(--t3)">（${this.esc(l.note)}）</span>`:''}</div>
+        <div style="color:var(--t3);white-space:nowrap">${this.esc(l.actor||'未指定')} · ${this.fmtTime(l.created_at)}</div>
+      </div>`;
+    }).join('') : `<div style="color:var(--t3);font-size:12.5px;padding:7px 2px;border-top:1px solid var(--line)">尚無異動紀錄</div>`;
+    return `<div style="margin-top:16px"><div style="font-size:13px;font-weight:700;color:var(--t2);margin-bottom:2px">📜 狀態異動歷程</div>${rows}</div>`;
   },
 
   // ── 共用工具 ──
@@ -458,6 +496,7 @@ const App = {
     const wo={ id:this.uid(), order_no:this.orderNo(work_date), person, site, title, content, work_date, type,
       status:'pending', result:'', created_by:this.state.me||'', created_at:now, updated_at:now };
     this.save(wo,true);
+    this.addLog(wo,'create',null,'pending');
     this.closeModal();
     this.toast('✅ 工單已建立');
   },
@@ -485,12 +524,14 @@ const App = {
         </div>
         <div class="fg"><label>執行備註 / 結果</label><textarea id="f-result" rows="2" placeholder="完成時填寫執行結果或相關說明">${this.esc(w.result)}</textarea></div>
         <div class="inforow"><span class="k">最後更新</span><span class="v">${this.fmtTime(w.updated_at||w.created_at)}</span></div>`;
+      document.getElementById('mBody').insertAdjacentHTML('beforeend', this.historyHtml(id));
       document.getElementById('mFoot').innerHTML=`<button class="btn btn-red" onclick="App.deleteWo()">刪除</button><div style="display:flex;gap:8px"><button class="btn btn-s" onclick="App.closeModal()">取消</button><button class="btn btn-p" onclick="App.saveEdit()">儲存</button></div>`;
       this._pickStatus=w.status||'pending';
     } else {
       const rows=[['工單編號',w.order_no],['維運人員',w.person],['工作日期',w.work_date],['案場',w.site],['工單名稱',w.title],['工作類型',w.type],['工作內容',w.content||'—'],['狀態',this.isDone(w)?'已執行':'待執行'],['執行備註',w.result||'—'],['最後更新',this.fmtTime(w.updated_at||w.created_at)]];
       document.getElementById('mBody').innerHTML=rows.map(([k,v])=>`<div class="inforow"><span class="k">${k}</span><span class="v">${this.esc(v||'—')}</span></div>`).join('')
-        +`<div class="hint" style="margin-top:12px">只有本人、建立者或管理者可編輯此工單。右上角切換「管理者」或把「我是」設為此技師即可編輯。</div>`;
+        +`<div class="hint" style="margin-top:12px">只有本人、建立者或管理者可編輯此工單。右上角切換「管理者」或把「我是」設為此技師即可編輯。</div>`
+        + this.historyHtml(id);
       document.getElementById('mFoot').innerHTML=`<span></span><button class="btn btn-s" onclick="App.closeModal()">關閉</button>`;
     }
     this.openModal();
@@ -498,6 +539,7 @@ const App = {
   pickStatus(s){ this._pickStatus=s; document.getElementById('sb-pending').classList.toggle('on',s==='pending'); document.getElementById('sb-done').classList.toggle('on',s==='done'); },
   saveEdit(){
     const w=this.state.wos.find(x=>x.id===this.state.editId); if(!w) return;
+    const oldStatus=w.status||'pending';
     const upd={ ...w,
       person:document.getElementById('f-person').value,
       work_date:document.getElementById('f-date').value,
@@ -508,9 +550,11 @@ const App = {
       status:this._pickStatus||'pending',
       result:document.getElementById('f-result').value.trim(),
       updated_at:this.nowIso() };
-    this.save(upd,false); this.closeModal(); this.toast('✅ 已儲存');
+    this.save(upd,false);
+    if((upd.status||'pending')!==oldStatus) this.addLog(upd,'status',oldStatus,upd.status||'pending',upd.result||'');
+    this.closeModal(); this.toast('✅ 已儲存');
   },
-  deleteWo(){ if(!confirm('確定要刪除這筆工單嗎？')) return; this.remove(this.state.editId); this.closeModal(); this.toast('🗑 已刪除'); },
+  deleteWo(){ const w=this.state.wos.find(x=>x.id===this.state.editId); if(!confirm('確定要刪除這筆工單嗎？')) return; if(w) this.addLog(w,'delete',w.status||'pending',null); this.remove(this.state.editId); this.closeModal(); this.toast('🗑 已刪除'); },
 
   // ── 批次儲存（年度計畫匯入用）──
   async saveBulk(list){
