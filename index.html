@@ -13,7 +13,7 @@
   --bg:#eef6f0; --card:#fff; --line:#cfe3d6; --line2:#e3f0e8;
   --t1:#163a27; --t2:#3d6e50; --t3:#7aa389;
   --amber:#e08a1e; --amber-l:#fff4e2; --green:#27ae60; --green-l:#e3f6ea;
-  --blue:#1e7fc2; --red:#c0392b; --purple:#7d3c98;
+  --blue:#1e7fc2; --red:#c0392b; --red-l:#fdecea; --purple:#7d3c98;
   --r:9px; --sh:0 1px 3px rgba(20,60,40,.1);
 }
 html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang TC','Microsoft JhengHei',sans-serif;font-size:14px;color:var(--t1);background:var(--bg);}
@@ -79,16 +79,17 @@ a{color:inherit;}
 .wo:hover{filter:brightness(.97);}
 .wo.done{border-left-color:var(--green);background:var(--green-l);}
 .wo.pending{border-left-color:var(--amber);background:var(--amber-l);}
+.wo.incomplete{border-left-color:var(--red);background:var(--red-l);}
 .wo .s{font-weight:700;color:var(--t1);line-height:1.25;}
 .wo .n{color:var(--t2);font-size:11px;margin-top:1px;}
 .wo .st{font-size:10px;font-weight:700;margin-top:2px;display:inline-block;}
-.wo.done .st{color:var(--green);} .wo.pending .st{color:var(--amber);}
+.wo.done .st{color:var(--green);} .wo.pending .st{color:var(--amber);} .wo.incomplete .st{color:var(--red);}
 .sg-add{align-self:stretch;border:1px dashed var(--line);border-radius:6px;color:var(--t3);font-size:14px;text-align:center;padding:3px;margin-top:auto;}
 .sg-add:hover{border-color:var(--g);color:var(--g);background:var(--g-l);}
 .hint{font-size:12px;color:var(--t3);margin-top:10px;}
 /* badges / chips */
 .badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;}
-.badge.done{background:var(--green-l);color:var(--green);} .badge.pending{background:var(--amber-l);color:var(--amber);}
+.badge.done{background:var(--green-l);color:var(--green);} .badge.pending{background:var(--amber-l);color:var(--amber);} .badge.incomplete{background:var(--red-l);color:var(--red);}
 .stabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;}
 .stab{padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--t2);}
 .stab.active{background:var(--g);color:#fff;border-color:var(--g);}
@@ -132,6 +133,7 @@ table.t tr.clk{cursor:pointer;} table.t tr.clk:hover td{background:var(--g-l);}
 .stbtn{flex:1;padding:9px;border-radius:8px;border:2px solid var(--line);font-weight:700;font-size:13px;background:var(--card);color:var(--t2);}
 .stbtn.pending.on{border-color:var(--amber);background:var(--amber-l);color:var(--amber);}
 .stbtn.done.on{border-color:var(--green);background:var(--green-l);color:var(--green);}
+.stbtn.incomplete.on{border-color:var(--red);background:var(--red-l);color:var(--red);}
 /* toast */
 #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--t1);color:#fff;padding:11px 20px;border-radius:24px;font-size:13px;z-index:200;opacity:0;transition:.25s;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.25);}
 #toast.show{opacity:.96;}
@@ -206,7 +208,7 @@ table.t tr.clk{cursor:pointer;} table.t tr.clk:hover td{background:var(--g-l);}
       <div class="fld"><label>開始日期</label><input type="date" id="rf-start"></div>
       <div class="fld"><label>結束日期</label><input type="date" id="rf-end"></div>
       <div class="fld"><label>維運人員</label><select id="rf-person"></select></div>
-      <div class="fld"><label>工單狀態</label><select id="rf-status"><option value="all">全部</option><option value="pending">待執行</option><option value="done">已執行</option></select></div>
+      <div class="fld"><label>工單狀態</label><select id="rf-status"><option value="all">全部</option><option value="pending">待執行</option><option value="done">已執行</option><option value="incomplete">未完成</option></select></div>
       <div class="fld"><label>案場 / 專案</label><select id="rf-site"></select></div>
       <div class="fld"><label>工作類型</label><select id="rf-type"></select></div>
       <div class="fld btns">
@@ -367,13 +369,16 @@ const App = {
     return e;
   },
   logsFor(id){ return this.state.logs.filter(l=>l.order_id===id).sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||'')); },
-  statusLabel(s){ return s==='done'?'已執行':(s==='pending'?'待執行':(s||'—')); },
+  statusLabel(s){ return s==='done'?'已執行':(s==='pending'?'待執行':(s==='incomplete'?'未完成':(s||'—'))); },
+  statusCls(s){ return (s==='done'||s==='incomplete')?s:'pending'; },
+  statusIcon(s){ return s==='done'?'✓':(s==='incomplete'?'✕':'●'); },
+  statusHex(s){ return s==='done'?'#27ae60':(s==='incomplete'?'#c0392b':'#e08a1e'); },
   actionLabel(a){ return {create:'建立',status:'狀態變更',delete:'刪除'}[a]||a; },
   historyHtml(id){
     const logs=this.logsFor(id);
     const rows = logs.length ? logs.map(l=>{
       let desc;
-      if(l.action==='status') desc=`${this.statusLabel(l.from_status)} → <b style="color:${l.to_status==='done'?'#27ae60':'#e08a1e'}">${this.statusLabel(l.to_status)}</b>`;
+      if(l.action==='status') desc=`${this.statusLabel(l.from_status)} → <b style="color:${this.statusHex(l.to_status)}">${this.statusLabel(l.to_status)}</b>`;
       else if(l.action==='create') desc=`建立工單（${this.statusLabel(l.to_status)}）`;
       else if(l.action==='delete') desc='刪除工單';
       else desc=this.actionLabel(l.action);
@@ -427,10 +432,10 @@ const App = {
       days.forEach(d=>{
         const di=this.iso(d), we=d.getDay()===0||d.getDay()===6, td=di===todayIso;
         const items=this.state.wos.filter(w=>w.work_date===di && w.person===t && this.matchQ(w));
-        const cards=items.map(w=>`<div class="wo ${this.isDone(w)?'done':'pending'}" onclick="App.openView('${w.id}')">
+        const cards=items.map(w=>`<div class="wo ${this.statusCls(w.status)}" onclick="App.openView('${w.id}')">
             <div class="s">${this.esc(w.site||w.title||'工單')}</div>
             ${w.title&&w.site?`<div class="n">${this.esc(w.title)}</div>`:(w.content?`<div class="n">${this.esc(w.content)}</div>`:'')}
-            <div class="st">${this.isDone(w)?'✓ 已執行':'● 待執行'}</div>
+            <div class="st">${this.statusIcon(w.status)} ${this.statusLabel(w.status)}</div>
           </div>`).join('');
         h+=`<div class="sg-c sg-slot${we?' we':''}${td?' today':''}">${cards}<div class="sg-add" onclick="App.openAdd('${di}','${t}')">＋</div></div>`;
       });
@@ -440,15 +445,14 @@ const App = {
 
   // ── 工單管理 ──
   renderOrdTabs(){
-    const defs=[['all','全部'],['pending','待執行'],['done','已執行']];
+    const defs=[['all','全部'],['pending','待執行'],['done','已執行'],['incomplete','未完成']];
     document.getElementById('ordTabs').innerHTML=defs.map(([f,l])=>`<button class="stab${this.state.ordFilter===f?' active':''}" onclick="App.setOrdFilter('${f}')">${l}</button>`).join('');
   },
   setOrdFilter(f){ this.state.ordFilter=f; this.renderOrdTabs(); this.renderOrders(); },
   getOrdFiltered(){
     const p=document.getElementById('of-person').value, s=document.getElementById('of-site').value, ty=document.getElementById('of-type').value;
     let list=this.state.wos.filter(w=>this.matchQ(w));
-    if(this.state.ordFilter==='pending') list=list.filter(w=>!this.isDone(w));
-    if(this.state.ordFilter==='done') list=list.filter(w=>this.isDone(w));
+    if(this.state.ordFilter!=='all') list=list.filter(w=>(w.status||'pending')===this.state.ordFilter);
     if(p) list=list.filter(w=>w.person===p);
     if(s) list=list.filter(w=>w.site===s);
     if(ty) list=list.filter(w=>w.type===ty);
@@ -468,7 +472,7 @@ const App = {
         <td>${this.esc(w.site||'—')}</td>
         <td>${this.esc(w.title||'—')}</td>
         <td>${this.esc(w.type||'—')}</td>
-        <td><span class="badge ${this.isDone(w)?'done':'pending'}">${this.isDone(w)?'已執行':'待執行'}</span></td>
+        <td><span class="badge ${this.statusCls(w.status)}">${this.statusLabel(w.status)}</span></td>
         <td style="color:var(--t2);max-width:220px">${this.esc(w.result||'—')}</td>
       </tr>`).join('')}</tbody></table></div>`;
   },
@@ -530,8 +534,9 @@ const App = {
         <div class="fg"><label>工作內容</label><textarea id="f-content" rows="2">${this.esc(w.content)}</textarea></div>
         <div class="fg"><label>工單狀態</label>
           <div class="stbtns">
-            <button type="button" class="stbtn pending ${!this.isDone(w)?'on':''}" id="sb-pending" onclick="App.pickStatus('pending')">● 待執行</button>
-            <button type="button" class="stbtn done ${this.isDone(w)?'on':''}" id="sb-done" onclick="App.pickStatus('done')">✓ 已執行</button>
+            <button type="button" class="stbtn pending ${(w.status||'pending')==='pending'?'on':''}" id="sb-pending" onclick="App.pickStatus('pending')">● 待執行</button>
+            <button type="button" class="stbtn done ${w.status==='done'?'on':''}" id="sb-done" onclick="App.pickStatus('done')">✓ 已執行</button>
+            <button type="button" class="stbtn incomplete ${w.status==='incomplete'?'on':''}" id="sb-incomplete" onclick="App.pickStatus('incomplete')">✕ 未完成</button>
           </div>
         </div>
         <div class="fg"><label>執行備註 / 結果</label><textarea id="f-result" rows="2" placeholder="完成時填寫執行結果或相關說明">${this.esc(w.result)}</textarea></div>
@@ -540,7 +545,7 @@ const App = {
       document.getElementById('mFoot').innerHTML=`<button class="btn btn-red" onclick="App.deleteWo()">刪除</button><div style="display:flex;gap:8px"><button class="btn btn-s" onclick="App.closeModal()">取消</button><button class="btn btn-p" onclick="App.saveEdit()">儲存</button></div>`;
       this._pickStatus=w.status||'pending';
     } else {
-      const rows=[['工單編號',w.order_no],['維運人員',w.person],['工作日期',w.work_date],['案場',w.site],['工單名稱',w.title],['工作類型',w.type],['工作內容',w.content||'—'],['狀態',this.isDone(w)?'已執行':'待執行'],['執行備註',w.result||'—'],['最後更新',this.fmtTime(w.updated_at||w.created_at)]];
+      const rows=[['工單編號',w.order_no],['維運人員',w.person],['工作日期',w.work_date],['案場',w.site],['工單名稱',w.title],['工作類型',w.type],['工作內容',w.content||'—'],['狀態',this.statusLabel(w.status)],['執行備註',w.result||'—'],['最後更新',this.fmtTime(w.updated_at||w.created_at)]];
       document.getElementById('mBody').innerHTML=rows.map(([k,v])=>`<div class="inforow"><span class="k">${k}</span><span class="v">${this.esc(v||'—')}</span></div>`).join('')
         +`<div class="hint" style="margin-top:12px">只有本人、建立者或管理者可編輯此工單。右上角切換「管理者」或把「我是」設為此技師即可編輯。</div>`
         + this.historyHtml(id);
@@ -548,7 +553,7 @@ const App = {
     }
     this.openModal();
   },
-  pickStatus(s){ this._pickStatus=s; document.getElementById('sb-pending').classList.toggle('on',s==='pending'); document.getElementById('sb-done').classList.toggle('on',s==='done'); },
+  pickStatus(s){ this._pickStatus=s; ['pending','done','incomplete'].forEach(k=>{ const b=document.getElementById('sb-'+k); if(b) b.classList.toggle('on',s===k); }); },
   saveEdit(){
     const w=this.state.wos.find(x=>x.id===this.state.editId); if(!w) return;
     const oldStatus=w.status||'pending';
@@ -655,8 +660,7 @@ const App = {
       if(person && w.person!==person) return false;
       if(site && w.site!==site) return false;
       if(type && w.type!==type) return false;
-      if(status==='done' && !this.isDone(w)) return false;
-      if(status==='pending' && this.isDone(w)) return false;
+      if(status && status!=='all' && (w.status||'pending')!==status) return false;
       return this.matchQ(w);
     });
     list.sort((a,b)=>(a.work_date||'').localeCompare(b.work_date||'')||(a.person||'').localeCompare(b.person||''));
@@ -665,15 +669,15 @@ const App = {
   renderReport(){
     const {start,end,list}=this.getReportData();
     document.getElementById('rangeLbl').textContent=(start&&end)?`區間：${start} ～ ${end}（共 ${list.length} 筆）`:`共 ${list.length} 筆`;
-    const total=list.length, done=list.filter(w=>this.isDone(w)).length, pending=total-done, rate=total?Math.round(done/total*100):0;
-    const byT={}; list.forEach(w=>{ const p=w.person||'（未指定）'; (byT[p]=byT[p]||{total:0,done:0,pending:0}); byT[p].total++; this.isDone(w)?byT[p].done++:byT[p].pending++; });
+    const total=list.length, done=list.filter(w=>this.isDone(w)).length, incomplete=list.filter(w=>(w.status||'pending')==='incomplete').length, pending=total-done-incomplete, rate=total?Math.round(done/total*100):0;
+    const byT={}; list.forEach(w=>{ const p=w.person||'（未指定）'; (byT[p]=byT[p]||{total:0,done:0,pending:0,incomplete:0}); byT[p].total++; const st=(w.status||'pending'); byT[p][st==='done'?'done':(st==='incomplete'?'incomplete':'pending')]++; });
     const techRows=Object.entries(byT).sort((a,b)=>b[1].total-a[1].total).map(([p,s])=>{ const r=s.total?Math.round(s.done/s.total*100):0;
-      return `<tr><td>${this.esc(p)}</td><td style="text-align:right">${s.total}</td><td style="text-align:right;color:var(--green)">${s.done}</td><td style="text-align:right;color:var(--amber)">${s.pending}</td><td><div style="display:flex;align-items:center;gap:8px"><div class="prog" style="flex:1"><span style="width:${r}%"></span></div><span style="font-size:11px;min-width:34px;text-align:right">${r}%</span></div></td></tr>`;
-    }).join('')||`<tr><td colspan="5" style="text-align:center;color:var(--t3)">無資料</td></tr>`;
+      return `<tr><td>${this.esc(p)}</td><td style="text-align:right">${s.total}</td><td style="text-align:right;color:var(--green)">${s.done}</td><td style="text-align:right;color:var(--amber)">${s.pending}</td><td style="text-align:right;color:var(--red)">${s.incomplete}</td><td><div style="display:flex;align-items:center;gap:8px"><div class="prog" style="flex:1"><span style="width:${r}%"></span></div><span style="font-size:11px;min-width:34px;text-align:right">${r}%</span></div></td></tr>`;
+    }).join('')||`<tr><td colspan="6" style="text-align:center;color:var(--t3)">無資料</td></tr>`;
     const detail=list.map(w=>`<tr class="clk" onclick="App.openView('${w.id}')">
       <td style="white-space:nowrap">${w.work_date||'—'}</td><td>${this.esc(w.person||'（未指定）')}</td><td>${this.esc(w.site||'—')}</td>
       <td>${this.esc(w.title||'—')}</td><td>${this.esc(w.type||'—')}</td>
-      <td><span class="badge ${this.isDone(w)?'done':'pending'}">${this.isDone(w)?'已執行':'待執行'}</span></td>
+      <td><span class="badge ${this.statusCls(w.status)}">${this.statusLabel(w.status)}</span></td>
       <td style="color:var(--t2)">${this.esc(w.result||w.content||'—')}</td></tr>`).join('')||`<tr><td colspan="7" class="empty">此區間／條件下沒有工單</td></tr>`;
     document.getElementById('repBody').innerHTML=`
       <div class="sect">📊 整體工作統計</div>
@@ -681,11 +685,12 @@ const App = {
         <div class="stat"><div class="v">${total}</div><div class="l">工單總數</div></div>
         <div class="stat"><div class="v" style="color:var(--amber)">${pending}</div><div class="l">待執行</div></div>
         <div class="stat"><div class="v" style="color:var(--green)">${done}</div><div class="l">已執行</div></div>
+        <div class="stat"><div class="v" style="color:var(--red)">${incomplete}</div><div class="l">未完成</div></div>
         <div class="stat"><div class="v" style="color:var(--blue)">${rate}%</div><div class="l">完成率</div></div>
         <div class="stat"><div class="v">${Object.keys(byT).length}</div><div class="l">涉及人員</div></div>
       </div>
       <div class="sect">👷 人員工作統計</div>
-      <div class="twrap"><table class="t"><thead><tr><th>維運人員</th><th style="text-align:right">工單總數</th><th style="text-align:right">已執行</th><th style="text-align:right">待執行</th><th style="width:200px">完成率</th></tr></thead><tbody>${techRows}</tbody></table></div>
+      <div class="twrap"><table class="t"><thead><tr><th>維運人員</th><th style="text-align:right">工單總數</th><th style="text-align:right">已執行</th><th style="text-align:right">待執行</th><th style="text-align:right">未完成</th><th style="width:200px">完成率</th></tr></thead><tbody>${techRows}</tbody></table></div>
       <div class="sect">📋 工單明細</div>
       <div class="twrap" style="overflow-x:auto"><table class="t" style="min-width:820px"><thead><tr><th>日期</th><th>維運人員</th><th>案場</th><th>工單名稱</th><th>類型</th><th>狀態</th><th>執行備註</th></tr></thead><tbody>${detail}</tbody></table></div>`;
   },
@@ -693,16 +698,16 @@ const App = {
   exportExcel(){
     if(typeof XLSX==='undefined'){ this.toast('⚠️ Excel 元件尚未載入，請檢查網路',4000); return; }
     const {start,end,person,status,site,type,list}=this.getReportData();
-    const total=list.length, done=list.filter(w=>this.isDone(w)).length, pending=total-done, rate=total?Math.round(done/total*100):0;
-    const sl={all:'全部',pending:'待執行',done:'已執行'}[status]||'全部';
-    const byT={}; list.forEach(w=>{ const p=w.person||'（未指定）'; (byT[p]=byT[p]||{total:0,done:0,pending:0}); byT[p].total++; this.isDone(w)?byT[p].done++:byT[p].pending++; });
+    const total=list.length, done=list.filter(w=>this.isDone(w)).length, incomplete=list.filter(w=>(w.status||'pending')==='incomplete').length, pending=total-done-incomplete, rate=total?Math.round(done/total*100):0;
+    const sl={all:'全部',pending:'待執行',done:'已執行',incomplete:'未完成'}[status]||'全部';
+    const byT={}; list.forEach(w=>{ const p=w.person||'（未指定）'; (byT[p]=byT[p]||{total:0,done:0,pending:0,incomplete:0}); byT[p].total++; const st=(w.status||'pending'); byT[p][st==='done'?'done':(st==='incomplete'?'incomplete':'pending')]++; });
     const sum=[['工單總結報告'],['日期區間',`${start||'—'} ～ ${end||'—'}`],
       ['篩選 — 人員',person||'全部','狀態',sl,'案場',site||'全部','類型',type||'全部'],[],
-      ['整體統計'],['工單總數',total],['待執行',pending],['已執行',done],['完成率',rate+'%'],[],
-      ['各技師統計'],['維運人員','工單總數','已執行','待執行','完成率'],
-      ...Object.entries(byT).sort((a,b)=>b[1].total-a[1].total).map(([p,s])=>[p,s.total,s.done,s.pending,(s.total?Math.round(s.done/s.total*100):0)+'%'])];
+      ['整體統計'],['工單總數',total],['待執行',pending],['已執行',done],['未完成',incomplete],['完成率',rate+'%'],[],
+      ['各技師統計'],['維運人員','工單總數','已執行','待執行','未完成','完成率'],
+      ...Object.entries(byT).sort((a,b)=>b[1].total-a[1].total).map(([p,s])=>[p,s.total,s.done,s.pending,s.incomplete,(s.total?Math.round(s.done/s.total*100):0)+'%'])];
     const det=[['工單編號','日期','維運人員','案場 / 專案','工單名稱','工作類型','狀態','執行備註 / 結果'],
-      ...list.map(w=>[w.order_no||'',w.work_date||'',w.person||'（未指定）',w.site||'',w.title||'',w.type||'',this.isDone(w)?'已執行':'待執行',w.result||w.content||''])];
+      ...list.map(w=>[w.order_no||'',w.work_date||'',w.person||'（未指定）',w.site||'',w.title||'',w.type||'',this.statusLabel(w.status),w.result||w.content||''])];
     const wb=XLSX.utils.book_new();
     const w1=XLSX.utils.aoa_to_sheet(sum); w1['!cols']=[{wch:14},{wch:14},{wch:10},{wch:10},{wch:10},{wch:12},{wch:8},{wch:10}];
     const w2=XLSX.utils.aoa_to_sheet(det); w2['!cols']=[{wch:16},{wch:12},{wch:12},{wch:20},{wch:20},{wch:12},{wch:9},{wch:36}];
@@ -712,7 +717,7 @@ const App = {
   exportPdf(){
     const body=document.getElementById('repBody'); if(!body.innerHTML.trim()){ this.toast('請先產生報告'); return; }
     const {start,end,person,status,site,type}=this.getReportData();
-    const sl={all:'全部',pending:'待執行',done:'已執行'}[status]||'全部';
+    const sl={all:'全部',pending:'待執行',done:'已執行',incomplete:'未完成'}[status]||'全部';
     const meta=`日期區間：${start||'—'} ～ ${end||'—'}　|　人員：${person||'全部'}　|　狀態：${sl}　|　案場：${site||'全部'}　|　類型：${type||'全部'}`;
     const inner=body.innerHTML.replace(/ onclick="[^"]*"/g,'').replace(/class="clk"/g,'').replace(/min-width:820px/g,'width:100%');
     const w=window.open('','_blank'); if(!w){ this.toast('瀏覽器擋了彈出視窗，請允許後再試',4000); return; }
@@ -749,13 +754,13 @@ const App = {
       days.forEach((d,ci)=>{
         const cx=x0+NAME_W+COL_W*ci; g.strokeStyle='#e3f0e8'; g.strokeRect(cx,y,COL_W,rh);
         const items=rowItems[ri][ci]; let iy=y+10;
-        items.forEach(w=>{ const done=this.isDone(w);
-          g.fillStyle=done?'#e3f6ea':'#fff4e2'; g.fillRect(cx+6,iy,COL_W-12,34);
-          g.fillStyle=done?'#27ae60':'#e08a1e'; g.fillRect(cx+6,iy,3,34);
+        items.forEach(w=>{ const st=(w.status||'pending'); const barHex=this.statusHex(st), bgHex=st==='done'?'#e3f6ea':(st==='incomplete'?'#fdecea':'#fff4e2');
+          g.fillStyle=bgHex; g.fillRect(cx+6,iy,COL_W-12,34);
+          g.fillStyle=barHex; g.fillRect(cx+6,iy,3,34);
           g.textAlign='left'; g.fillStyle='#163a27'; g.font=`700 ${F.site}px "Microsoft JhengHei",sans-serif`;
           g.fillText(this.cut(g,w.site||w.title||'工單',COL_W-24), cx+13, iy+12);
           g.fillStyle='#3d6e50'; g.font=`${F.note}px "Microsoft JhengHei",sans-serif`;
-          g.fillText(this.cut(g,(w.title&&w.site?w.title:w.content)||(done?'已執行':'待執行'),COL_W-24), cx+13, iy+26);
+          g.fillText(this.cut(g,(w.title&&w.site?w.title:w.content)||this.statusLabel(st),COL_W-24), cx+13, iy+26);
           iy+=40;
         });
       });
