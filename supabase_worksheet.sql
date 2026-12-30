@@ -62,3 +62,23 @@ alter table public.ws_wo_logs enable row level security;
 drop policy if exists ws_log_all on public.ws_wo_logs;
 create policy ws_log_all on public.ws_wo_logs
   for all using (true) with check (true);
+
+
+-- ═══════════════════════════════════════════════════════════
+-- 使用者權限（Google 登入用）— 與工程戰情室同名同結構 app_users
+-- 首次登入白名單管理員(BOOTSTRAP_ADMINS)會自動寫入一筆 is_admin=true。
+-- ═══════════════════════════════════════════════════════════
+create table if not exists public.app_users (
+  email     text primary key,                 -- Google 帳號 Email（小寫）
+  name      text,                             -- 顯示姓名（可設為技師名，登入後自動帶入「我是」）
+  is_admin  boolean default false,            -- 是否管理員
+  active    boolean default true,             -- 是否啟用（false=停用，無法登入編輯）
+  perms     jsonb,                            -- 保留欄（細部權限，目前未用）
+  updated   timestamptz default now()
+);
+
+alter table public.app_users enable row level security;
+
+drop policy if exists app_users_all on public.app_users;
+create policy app_users_all on public.app_users
+  for all using (true) with check (true);

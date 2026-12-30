@@ -35,6 +35,14 @@ a{color:inherit;}
 .me-pick select{background:transparent;border:none;color:#fff;font-weight:600;outline:none;cursor:pointer;}
 .me-pick select option{color:var(--t1);}
 .me-admin{display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;user-select:none;}
+/* Google 登入（仿戰情室）*/
+.auth-box{display:flex;align-items:center;gap:8px;}
+.auth-box .authed{display:flex;align-items:center;gap:6px;color:#fff;font-size:12px;white-space:nowrap;background:rgba(255,255,255,.15);padding:4px 10px;border-radius:20px;}
+.auth-out{background:transparent;border:1px solid rgba(255,255,255,.5);border-radius:8px;color:#fff;padding:5px 10px;font-size:12px;white-space:nowrap;cursor:pointer;}
+.auth-out:hover{background:rgba(255,255,255,.15);}
+.gsi-wrap{position:relative;display:inline-flex;align-items:center;}
+.gsi-face{display:inline-flex;align-items:center;gap:6px;background:#fff;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;color:#3c4043;white-space:nowrap;cursor:pointer;}
+.gsi-hit{position:absolute;inset:0;opacity:0;overflow:hidden;cursor:pointer;}
 /* nav tabs（併入綠色頂列，仿戰情室）*/
 .tab{background:none;border:none;color:rgba(255,255,255,.82);padding:8px 14px;border-radius:6px 6px 0 0;font-size:13.2px;font-weight:700;white-space:nowrap;border-bottom:2px solid transparent;transition:all .2s;}
 .tab:hover{background:rgba(255,255,255,.16);color:#fff;}
@@ -138,6 +146,7 @@ table.t tr.clk{cursor:pointer;} table.t tr.clk:hover td{background:var(--g-l);}
   .logo .full{display:none;}
 }
 </style>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 
@@ -152,7 +161,7 @@ table.t tr.clk{cursor:pointer;} table.t tr.clk:hover td{background:var(--g-l);}
       <span>我是</span>
       <select id="mePick" onchange="App.setMe(this.value)"></select>
     </div>
-    <label class="me-admin"><input type="checkbox" id="adminChk" onchange="App.setAdmin(this.checked)"> 管理者</label>
+    <div id="auth-box" class="auth-box"></div>
     <div class="tb-search"><input id="search" type="text" placeholder="搜尋…" oninput="App.search(this.value)"></div>
   </div>
 </div>
@@ -243,6 +252,13 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const TABLE = 'ws_work_orders';
 const LOG_TABLE = 'ws_wo_logs';   // 工單狀態異動歷程
 
+// ===== Google 登入（機制同工程戰情室；同網域沿用同一把 OAuth 用戶端 ID）=====
+const GOOGLE_CLIENT_ID = '673692132426-i5jcda1ojh535j72njtgm2pnaaed9ggo.apps.googleusercontent.com';
+const BOOTSTRAP_ADMINS = ['sophia.yeh@greensource-tech.com']; // 首次登入即為管理員的白名單
+const ALLOW_DOMAIN = '';          // 留空＝不限網域；設 'greensource-tech.com' 則只允許公司帳號登入
+let currentUser = null;           // 未登入=null；登入後 {email,name,picture,isAdmin,active}
+const USERS_TABLE = 'app_users';
+
 const sb = (window.supabase && SUPABASE_URL)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
@@ -275,10 +291,9 @@ const App = {
 
   async init(){
     this.state.me = localStorage.getItem('ws_me') || '';
-    this.state.admin = localStorage.getItem('ws_admin') === '1';
+    this.state.admin = false;   // 管理員身分改由 Google 登入決定
     this.state.weekStart = this.monday(new Date());
     this.fillMePicker();
-    document.getElementById('adminChk').checked = this.state.admin;
     this.fillSelect('of-person', TECHS, '全部人員');
     this.fillSelect('of-site', [...SITES,...NON_SITE], '全部案場');
     this.fillSelect('of-type', TYPES, '全部類型');
@@ -290,6 +305,7 @@ const App = {
     await this.loadAll();
     await this.loadLogs();
     this.renderAll();
+    initGoogleAuth();   // 啟用 Google 登入
     // 25 秒輪詢（多人即時同步）；開著視窗時暫停
     setInterval(()=>{ if(!document.getElementById('ov').classList.contains('open')) Promise.all([this.loadAll(),this.loadLogs()]).then(()=>this.renderAll()); }, 25000);
   },
@@ -348,7 +364,7 @@ const App = {
       catch(e){ console.warn('[Supabase] 歷程讀取失敗（改用本機）', e.message||e); } }
     this.state.logs = this.lsGetLogs();
   },
-  actor(){ return this.state.me || (this.state.admin?'管理者':'未指定'); },
+  actor(){ return (currentUser && currentUser.name) || this.state.me || (this.state.admin?'管理者':'未指定'); },
   addLog(order, action, from_status, to_status, note){
     const e={ id:this.uid(), order_id:order.id, order_no:order.order_no||'', site:order.site||'', person:order.person||'',
       action, from_status:from_status||null, to_status:to_status||null, note:note||'', actor:this.actor(), created_at:this.nowIso() };
@@ -387,7 +403,11 @@ const App = {
   fillSelect(id,arr,allLabel){ const el=document.getElementById(id); if(!el)return; el.innerHTML=`<option value="">${allLabel}</option>`+arr.map(x=>`<option value="${this.esc(x)}">${this.esc(x)}</option>`).join(''); },
   fillMePicker(){ const el=document.getElementById('mePick'); el.innerHTML=`<option value="">未選</option>`+TECHS.map(t=>`<option value="${t}"${t===this.state.me?' selected':''}>${t}</option>`).join('')+`<option value="管理員"${this.state.me==='管理員'?' selected':''}>管理員</option>`; },
 
-  setMe(v){ this.state.me=v; localStorage.setItem('ws_me',v); },
+  setMe(v){ this.state.me=v; localStorage.setItem('ws_me',v);
+    // 登入狀態下記住「此 Email＝哪位技師」，下次登入自動帶入（不覆寫管理員/啟用欄）
+    if(typeof currentUser!=='undefined' && currentUser && currentUser.email && sb && TECHS.includes(v)){
+      sb.from(USERS_TABLE).upsert({email:currentUser.email,name:v},{onConflict:'email'}).then(()=>{}).catch(()=>{});
+    } },
   setAdmin(v){ this.state.admin=v; localStorage.setItem('ws_admin',v?'1':'0'); this.renderAll(); },
   canEdit(w){ return this.state.admin || !w || !this.state.me || w.person===this.state.me || w.created_by===this.state.me; },
 
@@ -754,6 +774,81 @@ const App = {
   // ── toast ──
   toast(msg,ms=2600){ const el=document.getElementById('toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(this._tt); this._tt=setTimeout(()=>el.classList.remove('show'),ms); },
 };
+
+// ═══════════════════════════════════════════════════════════
+// Google 登入（Google Identity Services，機制同工程戰情室）
+// ═══════════════════════════════════════════════════════════
+function decodeJwt(token){
+  try{ const p=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+    return JSON.parse(decodeURIComponent(atob(p).split('').map(c=>'%'+('00'+c.charCodeAt(0).toString(16)).slice(-2)).join('')));
+  }catch(e){ return null; }
+}
+function initGoogleAuth(){
+  if(!GOOGLE_CLIENT_ID){ applyAuthUI(); return; }
+  if(!(window.google && google.accounts && google.accounts.id)){ applyAuthUI(); setTimeout(initGoogleAuth,300); return; }
+  try{ google.accounts.id.initialize({ client_id:GOOGLE_CLIENT_ID, callback:onGoogleCredential, auto_select:true }); }catch(e){}
+  const cached=(()=>{ try{ return JSON.parse(localStorage.getItem('gs_auth')||'null'); }catch(e){ return null; } })();
+  if(cached && cached.email){ resolveUser(cached.email, cached.name||'', cached.picture||''); }
+  else{ applyAuthUI(); try{ google.accounts.id.prompt(); }catch(e){} }
+}
+function onGoogleCredential(resp){
+  const info=decodeJwt(resp.credential);
+  if(!info || !info.email){ alert('登入失敗，請重試。'); return; }
+  if(ALLOW_DOMAIN && info.hd!==ALLOW_DOMAIN && !String(info.email).endsWith('@'+ALLOW_DOMAIN)){
+    alert('僅限 '+ALLOW_DOMAIN+' 網域的帳號登入。'); return;
+  }
+  try{ localStorage.setItem('gs_auth', JSON.stringify({email:info.email,name:info.name||'',picture:info.picture||''})); }catch(e){}
+  resolveUser(info.email, info.name||'', info.picture||'');
+}
+async function resolveUser(email, name, picture){
+  email=String(email||'').toLowerCase();
+  let row=null;
+  if(sb){ try{ const {data}=await sb.from(USERS_TABLE).select('*').eq('email',email).maybeSingle(); row=data||null; }catch(e){ row=null; } }
+  const boot=BOOTSTRAP_ADMINS.map(e=>e.toLowerCase()).includes(email);
+  if(!row && boot && sb){ const rec={email,name:name||email,is_admin:true,active:true,updated:new Date().toISOString()};
+    try{ await sb.from(USERS_TABLE).insert(rec); }catch(e){} row=rec; }
+  const active = row ? (row.active!==false) : true;
+  currentUser={ email, name:(row&&row.name)||name||email, picture, isAdmin: !!(row&&row.is_admin)||boot, active };
+  App.state.admin = !!(currentUser.isAdmin && currentUser.active);
+  // 帳號記住的姓名若是技師之一，自動設為「我是」
+  if(currentUser.name && TECHS.includes(currentUser.name) && currentUser.name!==App.state.me){ App.state.me=currentUser.name; localStorage.setItem('ws_me',currentUser.name); App.fillMePicker(); }
+  applyAuthUI(); App.renderAll();
+}
+function logout(){
+  try{ localStorage.removeItem('gs_auth'); }catch(e){}
+  try{ if(window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); }catch(e){}
+  currentUser=null; App.state.admin=false; applyAuthUI(); App.renderAll();
+}
+function doGoogleLogin(){
+  if(window.google && google.accounts && google.accounts.id){ try{ google.accounts.id.prompt(); }catch(e){} }
+  else{ alert('Google 登入尚未就緒，請稍候再試或重新整理頁面。'); }
+}
+function applyAuthUI(){
+  const box=document.getElementById('auth-box'); if(!box) return;
+  if(currentUser && currentUser.email){
+    const pic=currentUser.picture
+      ? `<img src="${currentUser.picture}" referrerpolicy="no-referrer" style="width:24px;height:24px;border-radius:50%;flex-shrink:0" alt="">`
+      : `<span style="width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.3);display:inline-flex;align-items:center;justify-content:center;font-size:12px">${(currentUser.name||'?').slice(0,1)}</span>`;
+    const tag=currentUser.isAdmin?'（管理員）':(currentUser.active?'':'（停用）');
+    box.innerHTML=`<div class="authed">${pic}<span>${App.esc(currentUser.name)}<span style="opacity:.85">${tag}</span></span></div>`
+      +`<button class="auth-out" onclick="logout()">登出</button>`;
+  }else{
+    const gsvg='<svg width="14" height="14" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+    box.innerHTML=`<div id="gsi-wrap" class="gsi-wrap"><span class="gsi-face">${gsvg} Google 登入</span><div id="gsi-btn" class="gsi-hit"></div></div>`;
+    let ok=false;
+    try{
+      if(window.google && google.accounts && google.accounts.id){
+        google.accounts.id.renderButton(document.getElementById('gsi-btn'),{theme:'outline',size:'large',type:'standard',text:'signin_with',shape:'pill',width:150});
+        ok=true;
+        const fit=(t)=>{ const w=document.getElementById('gsi-wrap'),g=document.getElementById('gsi-btn'); if(!w||!g)return; const inner=g.firstElementChild;
+          if(inner){ const wr=w.getBoundingClientRect(),gi=inner.getBoundingClientRect(); if(gi.width>2&&gi.height>2){ inner.style.transformOrigin='top left'; inner.style.transform=`scale(${(wr.width/gi.width).toFixed(3)},${(wr.height/gi.height).toFixed(3)})`; return; } }
+          if(t<12) setTimeout(()=>fit(t+1),250); };
+        setTimeout(()=>fit(0),250);
+      }
+    }catch(e){}
+    if(!ok){ box.innerHTML=`<button class="gsi-face" onclick="doGoogleLogin()">${gsvg} Google 登入</button>`; }
+  }
+}
 
 document.addEventListener('DOMContentLoaded',()=>App.init());
 </script>
