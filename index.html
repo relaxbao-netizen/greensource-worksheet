@@ -535,8 +535,8 @@ const App = {
         <div class="fg"><label>工單狀態</label>
           <div class="stbtns">
             <button type="button" class="stbtn pending ${(w.status||'pending')==='pending'?'on':''}" id="sb-pending" onclick="App.pickStatus('pending')">● 待執行</button>
-            <button type="button" class="stbtn done ${w.status==='done'?'on':''}" id="sb-done" onclick="App.pickStatus('done')">✓ 已執行</button>
             <button type="button" class="stbtn incomplete ${w.status==='incomplete'?'on':''}" id="sb-incomplete" onclick="App.pickStatus('incomplete')">✕ 未完成</button>
+            <button type="button" class="stbtn done ${w.status==='done'?'on':''}" id="sb-done" onclick="App.pickStatus('done')">✓ 已執行</button>
           </div>
         </div>
         <div class="fg"><label>執行備註 / 結果</label><textarea id="f-result" rows="2" placeholder="完成時填寫執行結果或相關說明">${this.esc(w.result)}</textarea></div>
