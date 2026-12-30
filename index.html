@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>綠源維運 · 人員週班表暨工單管理系統</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --g:#2f8a57; --g-d:#246b43; --g-l:#e8f5ee; --g-l2:#d4ebdd;
+  --bg:#eef6f0; --card:#fff; --line:#cfe3d6; --line2:#e3f0e8;
+  --t1:#163a27; --t2:#3d6e50; --t3:#7aa389;
+  --amber:#e08a1e; --amber-l:#fff4e2; --green:#27ae60; --green-l:#e3f6ea;
+  --blue:#1e7fc2; --red:#c0392b; --purple:#7d3c98;
+  --r:9px; --sh:0 1px 3px rgba(20,60,40,.1);
+}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang TC','Microsoft JhengHei',sans-serif;font-size:14px;color:var(--t1);background:var(--bg);}
+button{font-family:inherit;cursor:pointer;border:none;background:none;}
+input,select,textarea{font-family:inherit;font-size:14px;color:var(--t1);}
+a{color:inherit;}
+/* top bar */
+.topbar{height:58px;background:linear-gradient(100deg,var(--g) 0%,var(--g-d) 100%);display:flex;align-items:center;gap:14px;padding:0 20px;color:#fff;box-shadow:0 2px 8px rgba(20,60,40,.18);position:sticky;top:0;z-index:50;}
+.logo{font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px;white-space:nowrap;}
+.logo .em{font-size:20px;}
+.tb-search{margin-left:8px;flex:1;max-width:420px;position:relative;}
+.tb-search input{width:100%;border:none;border-radius:20px;padding:8px 14px 8px 34px;background:rgba(255,255,255,.92);color:var(--t1);outline:none;font-size:13px;}
+.tb-search::before{content:"🔍";position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:13px;opacity:.6;}
+.tb-right{margin-left:auto;display:flex;align-items:center;gap:10px;}
+.me-pick{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.15);padding:5px 10px;border-radius:20px;font-size:12px;}
+.me-pick select{background:transparent;border:none;color:#fff;font-weight:600;outline:none;cursor:pointer;}
+.me-pick select option{color:var(--t1);}
+.me-admin{display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;user-select:none;}
+/* tabs */
+.tabs{display:flex;gap:4px;background:var(--card);padding:0 20px;border-bottom:1px solid var(--line);position:sticky;top:58px;z-index:40;overflow-x:auto;}
+.tab{padding:13px 18px;font-size:14px;font-weight:600;color:var(--t2);border-bottom:3px solid transparent;white-space:nowrap;}
+.tab.active{color:var(--g);border-bottom-color:var(--g);}
+.tab:hover{color:var(--g);}
+/* layout */
+.wrap{padding:22px;max-width:1500px;margin:0 auto;}
+.page{display:none;} .page.active{display:block;}
+.ph{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:16px;}
+.ph-l h1{font-size:21px;font-weight:800;display:flex;align-items:center;gap:8px;}
+.ph-l p{font-size:13px;color:var(--t3);margin-top:3px;}
+.ph-a{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;}
+.btn{display:inline-flex;align-items:center;gap:6px;border-radius:7px;padding:8px 15px;font-size:13px;font-weight:600;transition:.15s;}
+.btn-p{background:var(--g);color:#fff;} .btn-p:hover{background:var(--g-d);}
+.btn-s{background:var(--card);color:var(--t2);border:1px solid var(--line);} .btn-s:hover{border-color:var(--g);color:var(--g);}
+.btn-red{background:var(--red);color:#fff;} .btn-red:hover{opacity:.88;}
+.btn-sm{padding:5px 11px;font-size:12px;}
+/* week nav */
+.wknav{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:14px;}
+.wknav>button{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--t2);font-size:15px;}
+.wknav>button:hover{border-color:var(--g);color:var(--g);}
+.wknav>button.btn{width:auto;height:auto;border-radius:7px;font-size:12px;}
+.wknav .lbl{font-size:15px;font-weight:700;min-width:170px;text-align:center;}
+/* schedule grid */
+.sg-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--card);box-shadow:var(--sh);}
+.sg{display:grid;min-width:960px;}
+.sg-c{border-right:1px solid var(--line2);border-bottom:1px solid var(--line2);padding:8px;min-height:64px;}
+.sg-h{background:var(--g-l);font-weight:700;font-size:13px;text-align:center;color:var(--g-d);position:sticky;top:0;display:flex;align-items:center;justify-content:center;min-height:44px;}
+.sg-h.we{color:var(--red);} .sg-h.today{background:var(--amber);color:#fff;}
+.sg-name{background:var(--g-l);font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;color:var(--t1);position:sticky;left:0;z-index:2;}
+.sg-corner{position:sticky;left:0;top:0;z-index:3;}
+.sg-slot{background:var(--card);position:relative;display:flex;flex-direction:column;gap:5px;}
+.sg-slot.we{background:#fcf6f3;} .sg-slot.today{background:#fff8ec;}
+.wo{border-radius:6px;padding:5px 7px;font-size:12px;cursor:pointer;border-left:3px solid var(--blue);background:var(--g-l);transition:.12s;}
+.wo:hover{filter:brightness(.97);}
+.wo.done{border-left-color:var(--green);background:var(--green-l);}
+.wo.pending{border-left-color:var(--amber);background:var(--amber-l);}
+.wo .s{font-weight:700;color:var(--t1);line-height:1.25;}
+.wo .n{color:var(--t2);font-size:11px;margin-top:1px;}
+.wo .st{font-size:10px;font-weight:700;margin-top:2px;display:inline-block;}
+.wo.done .st{color:var(--green);} .wo.pending .st{color:var(--amber);}
+.sg-add{align-self:stretch;border:1px dashed var(--line);border-radius:6px;color:var(--t3);font-size:14px;text-align:center;padding:3px;margin-top:auto;}
+.sg-add:hover{border-color:var(--g);color:var(--g);background:var(--g-l);}
+.hint{font-size:12px;color:var(--t3);margin-top:10px;}
+/* badges / chips */
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;}
+.badge.done{background:var(--green-l);color:var(--green);} .badge.pending{background:var(--amber-l);color:var(--amber);}
+.stabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;}
+.stab{padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--t2);}
+.stab.active{background:var(--g);color:#fff;border-color:var(--g);}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:13px 15px;margin-bottom:14px;box-shadow:var(--sh);}
+.fld{display:flex;flex-direction:column;gap:4px;}
+.fld label{font-size:11px;font-weight:700;color:var(--t2);}
+.fld input,.fld select{padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);}
+.fld.btns{flex-direction:row;align-items:center;gap:6px;flex-wrap:wrap;}
+/* table */
+.twrap{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--sh);}
+table.t{width:100%;border-collapse:collapse;}
+table.t th{background:var(--g-l);padding:10px 13px;text-align:left;font-size:11px;font-weight:700;color:var(--g-d);border-bottom:1px solid var(--line);white-space:nowrap;}
+table.t td{padding:10px 13px;font-size:13px;border-bottom:1px solid var(--line2);}
+table.t tr:last-child td{border-bottom:none;}
+table.t tr.clk{cursor:pointer;} table.t tr.clk:hover td{background:var(--g-l);}
+.empty{text-align:center;padding:42px 20px;color:var(--t3);font-size:14px;}
+/* stat cards */
+.stat-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:11px;}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:15px 16px;box-shadow:var(--sh);}
+.stat .v{font-size:26px;font-weight:800;line-height:1;}
+.stat .l{font-size:11px;color:var(--t2);margin-top:7px;}
+.sect{font-size:14px;font-weight:800;margin:22px 0 11px;display:flex;align-items:center;gap:7px;}
+.prog{height:8px;background:var(--g-l2);border-radius:99px;overflow:hidden;}
+.prog>span{display:block;height:100%;background:var(--green);border-radius:99px;}
+/* modal */
+.ov{position:fixed;inset:0;background:rgba(20,40,30,.5);z-index:100;display:none;align-items:center;justify-content:center;padding:18px;}
+.ov.open{display:flex;}
+.modal{background:var(--card);border-radius:12px;width:100%;max-width:560px;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3);animation:mi .18s ease;}
+@keyframes mi{from{opacity:0;transform:translateY(-12px) scale(.98);}to{opacity:1;transform:none;}}
+.mh{padding:15px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;}
+.mh h3{font-size:16px;font-weight:700;} .mh .x{font-size:20px;color:var(--t3);padding:2px 6px;border-radius:5px;} .mh .x:hover{background:var(--bg);}
+.mb{padding:18px 20px;overflow-y:auto;}
+.mf{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;}
+.fg{margin-bottom:13px;} .fg label{display:block;font-size:12px;font-weight:700;color:var(--t2);margin-bottom:5px;}
+.fg input,.fg select,.fg textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:7px;background:var(--card);outline:none;}
+.fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--g);}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:11px;}
+.inforow{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line2);font-size:13px;}
+.inforow .k{color:var(--t3);} .inforow .v{font-weight:600;text-align:right;}
+.stbtns{display:flex;gap:8px;margin-top:6px;}
+.stbtn{flex:1;padding:9px;border-radius:8px;border:2px solid var(--line);font-weight:700;font-size:13px;background:var(--card);color:var(--t2);}
+.stbtn.pending.on{border-color:var(--amber);background:var(--amber-l);color:var(--amber);}
+.stbtn.done.on{border-color:var(--green);background:var(--green-l);color:var(--green);}
+/* toast */
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--t1);color:#fff;padding:11px 20px;border-radius:24px;font-size:13px;z-index:200;opacity:0;transition:.25s;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.25);}
+#toast.show{opacity:.96;}
+/* sync dot */
+.sync{display:flex;align-items:center;gap:5px;font-size:11px;color:#fff;opacity:.85;}
+.sync .d{width:8px;height:8px;border-radius:50%;background:#9be8b8;}
+.sync.off .d{background:#f1c40f;}
+@media(max-width:820px){
+  .stat-grid{grid-template-columns:repeat(2,1fr);}
+  .frow{grid-template-columns:1fr;}
+  .tb-search{max-width:none;}
+  .logo .full{display:none;}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo"><span class="em">👷</span><span class="full">綠源維運 ·</span> 人員週班表</div>
+  <div class="tb-search"><input id="search" type="text" placeholder="搜尋技師、案場、工單…" oninput="App.search(this.value)"></div>
+  <div class="tb-right">
+    <div class="sync" id="syncDot" title="雲端同步狀態"><span class="d"></span><span id="syncTxt">雲端</span></div>
+    <div class="me-pick">
+      <span>我是</span>
+      <select id="mePick" onchange="App.setMe(this.value)"></select>
+    </div>
+    <label class="me-admin"><input type="checkbox" id="adminChk" onchange="App.setAdmin(this.checked)"> 管理者</label>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" data-pg="staff" onclick="App.go('staff')">👷 人員週班表</button>
+  <button class="tab" data-pg="orders" onclick="App.go('orders')">📋 工單管理</button>
+  <button class="tab" data-pg="report" onclick="App.go('report')">📈 工單總結報告</button>
+</div>
+
+<div class="wrap">
+
+  <!-- ══ 人員週班表 ══ -->
+  <div class="page active" id="pg-staff">
+    <div class="ph">
+      <div class="ph-l"><h1>👷 人員週班表</h1><p>一位技師一橫排，往右看完整一週；點格子的「＋」新增工單，點卡片可查看／修改／更新狀態</p></div>
+      <div class="ph-a">
+        <button class="btn btn-p" onclick="App.openAdd()">＋ 新增工單</button>
+        <button class="btn btn-s" onclick="App.downloadImage()" title="把本週班表存成圖片，方便貼到 LINE 或簡報">⬇ 下載圖片</button>
+      </div>
+    </div>
+    <div class="wknav">
+      <button onclick="App.weekShift(-1)" title="上一週">‹</button>
+      <div class="lbl" id="weekLbl"></div>
+      <button onclick="App.weekShift(1)" title="下一週">›</button>
+      <button class="btn btn-s btn-sm" style="margin-left:10px" onclick="App.weekShift(0,true)">回到本週</button>
+    </div>
+    <div class="sg-scroll"><div class="sg" id="sgrid"></div></div>
+    <div class="hint">💡 待執行＝橘色、已執行＝綠色。工單資料與「工單管理」「總結報告」共用同一批。</div>
+  </div>
+
+  <!-- ══ 工單管理 ══ -->
+  <div class="page" id="pg-orders">
+    <div class="ph">
+      <div class="ph-l"><h1>📋 工單管理</h1><p id="ordCount">所有工單一覽，可依狀態與條件篩選</p></div>
+      <div class="ph-a"><button class="btn btn-p" onclick="App.openAdd()">＋ 新增工單</button></div>
+    </div>
+    <div class="stabs" id="ordTabs"></div>
+    <div class="filters">
+      <div class="fld"><label>維運人員</label><select id="of-person"></select></div>
+      <div class="fld"><label>案場</label><select id="of-site"></select></div>
+      <div class="fld"><label>工作類型</label><select id="of-type"></select></div>
+      <div class="fld btns"><button class="btn btn-s btn-sm" onclick="App.renderOrders()">套用</button></div>
+    </div>
+    <div id="ordList"></div>
+  </div>
+
+  <!-- ══ 工單總結報告 ══ -->
+  <div class="page" id="pg-report">
+    <div class="ph">
+      <div class="ph-l"><h1>📈 工單總結報告</h1><p>自訂日期區間彙整工單執行紀錄，統計完成率、各技師工作量，並可匯出 Excel／PDF</p></div>
+    </div>
+    <div class="filters">
+      <div class="fld"><label>開始日期</label><input type="date" id="rf-start"></div>
+      <div class="fld"><label>結束日期</label><input type="date" id="rf-end"></div>
+      <div class="fld"><label>維運人員</label><select id="rf-person"></select></div>
+      <div class="fld"><label>工單狀態</label><select id="rf-status"><option value="all">全部</option><option value="pending">待執行</option><option value="done">已執行</option></select></div>
+      <div class="fld"><label>案場 / 專案</label><select id="rf-site"></select></div>
+      <div class="fld"><label>工作類型</label><select id="rf-type"></select></div>
+      <div class="fld btns">
+        <button class="btn btn-p btn-sm" onclick="App.renderReport()">產生報告</button>
+        <button class="btn btn-s btn-sm" onclick="App.reportQuick('thisMonth')">本月</button>
+        <button class="btn btn-s btn-sm" onclick="App.reportQuick('lastMonth')">上月</button>
+        <button class="btn btn-s btn-sm" onclick="App.reportQuick('thisYear')">今年</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+      <button class="btn btn-s btn-sm" onclick="App.exportExcel()">⬇ 匯出 Excel</button>
+      <button class="btn btn-s btn-sm" onclick="App.exportPdf()">🖨 匯出 PDF</button>
+      <span id="rangeLbl" style="font-size:12px;color:var(--t2);align-self:center"></span>
+    </div>
+    <div id="repBody"></div>
+  </div>
+
+</div>
+
+<!-- 工單 Modal -->
+<div class="ov" id="ov" onclick="if(event.target===this)App.closeModal()">
+  <div class="modal">
+    <div class="mh"><h3 id="mTitle">工單</h3><button class="x" onclick="App.closeModal()">✕</button></div>
+    <div class="mb" id="mBody"></div>
+    <div class="mf" id="mFoot"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// 設定與固定資料
+// ═══════════════════════════════════════════════════════════
+const SUPABASE_URL = 'https://tqczsusfovgasmdlifdk.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRxY3pzdXNmb3ZnYXNtZGxpZmRrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODExMzE5MDYsImV4cCI6MjA5NjcwNzkwNn0.prkvN2iguEolMFe4fLew12nvSVNdJUKEmR_C3TIxcmg';
+const TABLE = 'ws_work_orders';
+
+const sb = (window.supabase && SUPABASE_URL)
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  : null;
+
+// 真實技師名單
+const TECHS = ['許白龍','葉祐君','楊宗衛','李汎鎧','鍾璧堯','張哲弦'];
+// 真實案場 + 非案場排班項目
+const SITES = [
+  '東培龍潭','大量科技','觀音二廠','湖口廠','板橋果菜市場','花蓮-聖若瑟','花蓮-保祿',
+  '蘆竹-億流','萬隆新屋廠','通霄溫室','西螺-洪慶堂雞舍','大林薯光','大恭化學','三芝案',
+  '盛餘屏南案(地)','盛餘屏南案(屋)','台南-楠西一','柳營-黃燕良牛舍','天賜良園','屏東客運',
+  '台東-東職一期','台東-東職二期','台東-廣源國小','台東-廣源幼兒園','善化-大欣雞舍',
+  '新營-心德教養院','恩智浦楠梓一期','盛餘小港一期','盛餘小港二期','台以八翁'
+];
+const NON_SITE = ['辦公室','休假'];
+const TYPES = ['點檢','洗板','高壓檢','定期保養','熱顯像檢測','更換維修','緊急維修','其他'];
+const WD = ['日','一','二','三','四','五','六'];
+
+// ═══════════════════════════════════════════════════════════
+// App
+// ═══════════════════════════════════════════════════════════
+const App = {
+  state:{ page:'staff', wos:[], weekStart:null, ordFilter:'all', q:'', me:'', admin:false, cloud:false, addPrefill:null, editId:null },
+
+  async init(){
+    this.state.me = localStorage.getItem('ws_me') || '';
+    this.state.admin = localStorage.getItem('ws_admin') === '1';
+    this.state.weekStart = this.monday(new Date());
+    this.fillMePicker();
+    document.getElementById('adminChk').checked = this.state.admin;
+    this.fillSelect('of-person', TECHS, '全部人員');
+    this.fillSelect('of-site', [...SITES,...NON_SITE], '全部案場');
+    this.fillSelect('of-type', TYPES, '全部類型');
+    this.fillSelect('rf-person', TECHS, '全部人員');
+    this.fillSelect('rf-site', [...SITES,...NON_SITE], '全部案場');
+    this.fillSelect('rf-type', TYPES, '全部類型');
+    this.renderOrdTabs();
+    this.reportQuickSilent('thisMonth');
+    await this.loadAll();
+    this.renderAll();
+    // 25 秒輪詢（多人即時同步）；開著視窗時暫停
+    setInterval(()=>{ if(!document.getElementById('ov').classList.contains('open')) this.loadAll().then(()=>this.renderAll()); }, 25000);
+  },
+
+  // ── 資料層：Supabase 為主、localStorage 為快取／離線備援 ──
+  lsGet(){ try{ return JSON.parse(localStorage.getItem('ws_wos')||'[]'); }catch(e){ return []; } },
+  lsSet(a){ localStorage.setItem('ws_wos', JSON.stringify(a)); },
+  setCloud(ok){ this.state.cloud=ok; const el=document.getElementById('syncDot'); if(!el)return; el.classList.toggle('off',!ok); document.getElementById('syncTxt').textContent = ok?'雲端已同步':'本機模式'; },
+
+  async loadAll(){
+    if(sb){
+      try{
+        const {data,error} = await sb.from(TABLE).select('*').order('work_date',{ascending:true});
+        if(error) throw error;
+        this.state.wos = (data||[]).map(this.normalize);
+        this.lsSet(this.state.wos);
+        this.setCloud(true);
+        return;
+      }catch(e){ console.warn('[Supabase] 讀取失敗，改用本機', e.message||e); this.setCloud(false); }
+    } else { this.setCloud(false); }
+    this.state.wos = this.lsGet().map(this.normalize);
+  },
+  normalize(w){ return {
+    id:w.id, order_no:w.order_no||'', person:w.person||'', site:w.site||'', title:w.title||'',
+    content:w.content||'', work_date:w.work_date||'', type:w.type||'', status:w.status||'pending',
+    result:w.result||'', created_by:w.created_by||'', created_at:w.created_at||null, updated_at:w.updated_at||null
+  };},
+
+  async save(wo, isNew){
+    // 先更新本機與畫面（樂觀更新）
+    const arr=this.state.wos; const i=arr.findIndex(x=>x.id===wo.id);
+    if(i>=0) arr[i]=wo; else arr.push(wo);
+    this.lsSet(arr); this.renderAll();
+    if(sb){
+      try{
+        const {error} = await sb.from(TABLE).upsert(wo);
+        if(error) throw error; this.setCloud(true);
+        return true;
+      }catch(e){ console.warn('[Supabase] 儲存失敗（已存本機）', e.message||e); this.setCloud(false);
+        this.toast('⚠️ 雲端儲存失敗，已存在本機。請確認已建立資料表或網路。',4500); return false; }
+    }
+    return false;
+  },
+  async remove(id){
+    this.state.wos = this.state.wos.filter(x=>x.id!==id); this.lsSet(this.state.wos); this.renderAll();
+    if(sb){ try{ const {error}=await sb.from(TABLE).delete().eq('id',id); if(error) throw error; this.setCloud(true); }
+      catch(e){ console.warn('[Supabase] 刪除失敗', e.message||e); this.setCloud(false); } }
+  },
+
+  // ── 共用工具 ──
+  iso(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; },
+  monday(d){ const x=new Date(d); x.setHours(0,0,0,0); const g=x.getDay(); x.setDate(x.getDate()+(g===0?-6:1)-g); return x; },
+  esc(s){ return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); },
+  isDone(w){ return (w.status||'pending')==='done'; },
+  uid(){ return (crypto.randomUUID?crypto.randomUUID():('id'+Date.now()+Math.random().toString(36).slice(2,8))); },
+  orderNo(dateStr){ const d=(dateStr||this.iso(new Date())).replace(/-/g,'').slice(2); return `WO-${d}-${Math.random().toString(36).slice(2,6).toUpperCase()}`; },
+  nowIso(){ return new Date().toISOString(); },
+  fmtTime(t){ if(!t) return '—'; const d=new Date(t); if(isNaN(d)) return t; const p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; },
+  fillSelect(id,arr,allLabel){ const el=document.getElementById(id); if(!el)return; el.innerHTML=`<option value="">${allLabel}</option>`+arr.map(x=>`<option value="${this.esc(x)}">${this.esc(x)}</option>`).join(''); },
+  fillMePicker(){ const el=document.getElementById('mePick'); el.innerHTML=`<option value="">未選</option>`+TECHS.map(t=>`<option value="${t}"${t===this.state.me?' selected':''}>${t}</option>`).join('')+`<option value="管理員"${this.state.me==='管理員'?' selected':''}>管理員</option>`; },
+
+  setMe(v){ this.state.me=v; localStorage.setItem('ws_me',v); },
+  setAdmin(v){ this.state.admin=v; localStorage.setItem('ws_admin',v?'1':'0'); this.renderAll(); },
+  canEdit(w){ return this.state.admin || !w || !this.state.me || w.person===this.state.me || w.created_by===this.state.me; },
+
+  // ── 導覽 ──
+  go(pg){ this.state.page=pg; document.querySelectorAll('.page').forEach(p=>p.classList.remove('active')); document.getElementById('pg-'+pg).classList.add('active'); document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.pg===pg)); this.renderAll(); },
+  renderAll(){ this.renderGrid(); if(this.state.page==='orders') this.renderOrders(); if(this.state.page==='report') this.renderReport(); },
+  search(q){ this.state.q=q.trim(); this.renderAll(); },
+  matchQ(w){ if(!this.state.q) return true; const s=this.state.q.toLowerCase(); return [w.person,w.site,w.title,w.content,w.type,w.result].some(x=>String(x||'').toLowerCase().includes(s)); },
+
+  weekShift(n,toToday){ this.state.weekStart = toToday ? this.monday(new Date()) : (()=>{const d=new Date(this.state.weekStart);d.setDate(d.getDate()+n*7);return d;})(); this.renderGrid(); },
+
+  // ── 週班表 ──
+  renderGrid(){
+    const grid=document.getElementById('sgrid'); if(!grid) return;
+    const days=[]; for(let i=0;i<7;i++){ const d=new Date(this.state.weekStart); d.setDate(d.getDate()+i); days.push(d); }
+    const todayIso=this.iso(new Date());
+    document.getElementById('weekLbl').textContent=`${days[0].getFullYear()} 年 ${days[0].getMonth()+1}/${days[0].getDate()} － ${days[6].getMonth()+1}/${days[6].getDate()}`;
+    grid.style.gridTemplateColumns=`110px repeat(7,minmax(122px,1fr))`;
+    let h=`<div class="sg-c sg-h sg-name sg-corner">技師</div>`;
+    days.forEach(d=>{ const we=d.getDay()===0||d.getDay()===6, td=this.iso(d)===todayIso; h+=`<div class="sg-c sg-h${we?' we':''}${td?' today':''}">${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</div>`; });
+    TECHS.forEach(t=>{
+      h+=`<div class="sg-c sg-name">${t}</div>`;
+      days.forEach(d=>{
+        const di=this.iso(d), we=d.getDay()===0||d.getDay()===6, td=di===todayIso;
+        const items=this.state.wos.filter(w=>w.work_date===di && w.person===t && this.matchQ(w));
+        const cards=items.map(w=>`<div class="wo ${this.isDone(w)?'done':'pending'}" onclick="App.openView('${w.id}')">
+            <div class="s">${this.esc(w.site||w.title||'工單')}</div>
+            ${w.title&&w.site?`<div class="n">${this.esc(w.title)}</div>`:(w.content?`<div class="n">${this.esc(w.content)}</div>`:'')}
+            <div class="st">${this.isDone(w)?'✓ 已執行':'● 待執行'}</div>
+          </div>`).join('');
+        h+=`<div class="sg-c sg-slot${we?' we':''}${td?' today':''}">${cards}<div class="sg-add" onclick="App.openAdd('${di}','${t}')">＋</div></div>`;
+      });
+    });
+    grid.innerHTML=h;
+  },
+
+  // ── 工單管理 ──
+  renderOrdTabs(){
+    const defs=[['all','全部'],['pending','待執行'],['done','已執行']];
+    document.getElementById('ordTabs').innerHTML=defs.map(([f,l])=>`<button class="stab${this.state.ordFilter===f?' active':''}" onclick="App.setOrdFilter('${f}')">${l}</button>`).join('');
+  },
+  setOrdFilter(f){ this.state.ordFilter=f; this.renderOrdTabs(); this.renderOrders(); },
+  getOrdFiltered(){
+    const p=document.getElementById('of-person').value, s=document.getElementById('of-site').value, ty=document.getElementById('of-type').value;
+    let list=this.state.wos.filter(w=>this.matchQ(w));
+    if(this.state.ordFilter==='pending') list=list.filter(w=>!this.isDone(w));
+    if(this.state.ordFilter==='done') list=list.filter(w=>this.isDone(w));
+    if(p) list=list.filter(w=>w.person===p);
+    if(s) list=list.filter(w=>w.site===s);
+    if(ty) list=list.filter(w=>w.type===ty);
+    return list.sort((a,b)=>(b.work_date||'').localeCompare(a.work_date||''));
+  },
+  renderOrders(){
+    const list=this.getOrdFiltered();
+    document.getElementById('ordCount').textContent=`共 ${list.length} 筆工單（總計 ${this.state.wos.length}）`;
+    const wrap=document.getElementById('ordList');
+    if(!list.length){ wrap.innerHTML='<div class="empty">沒有符合條件的工單</div>'; return; }
+    wrap.innerHTML=`<div class="twrap"><table class="t">
+      <thead><tr><th>工單編號</th><th>日期</th><th>維運人員</th><th>案場</th><th>工單名稱</th><th>類型</th><th>狀態</th><th>執行備註</th></tr></thead>
+      <tbody>${list.map(w=>`<tr class="clk" onclick="App.openView('${w.id}')">
+        <td style="font-family:monospace;font-size:11px;color:var(--t3)">${this.esc(w.order_no||'')}</td>
+        <td style="white-space:nowrap">${w.work_date||'—'}</td>
+        <td>${this.esc(w.person||'（未指定）')}</td>
+        <td>${this.esc(w.site||'—')}</td>
+        <td>${this.esc(w.title||'—')}</td>
+        <td>${this.esc(w.type||'—')}</td>
+        <td><span class="badge ${this.isDone(w)?'done':'pending'}">${this.isDone(w)?'已執行':'待執行'}</span></td>
+        <td style="color:var(--t2);max-width:220px">${this.esc(w.result||'—')}</td>
+      </tr>`).join('')}</tbody></table></div>`;
+  },
+
+  // ── Modal：新增 / 檢視編輯 ──
+  siteOptions(cur){ const groups=[['案場',SITES],['其他',NON_SITE]]; return groups.map(([g,arr])=>`<optgroup label="${g}">${arr.map(s=>`<option value="${this.esc(s)}"${s===cur?' selected':''}>${this.esc(s)}</option>`).join('')}</optgroup>`).join(''); },
+  techOptions(cur){ return `<option value="">— 待指定 —</option>`+TECHS.map(t=>`<option value="${t}"${t===cur?' selected':''}>${t}</option>`).join(''); },
+  typeOptions(cur){ return `<option value="">—</option>`+TYPES.map(t=>`<option value="${this.esc(t)}"${t===cur?' selected':''}>${this.esc(t)}</option>`).join(''); },
+
+  openAdd(date,person){
+    this.state.editId=null;
+    const d=date||this.iso(new Date());
+    const p=person||this.state.me||'';
+    document.getElementById('mTitle').textContent='新增工單';
+    document.getElementById('mBody').innerHTML=`
+      <div class="frow">
+        <div class="fg"><label>維運人員</label><select id="f-person">${this.techOptions(p)}</select></div>
+        <div class="fg"><label>工作日期</label><input type="date" id="f-date" value="${d}"></div>
+      </div>
+      <div class="fg"><label>案場 / 地點</label><select id="f-site"><option value="">— 請選擇 —</option>${this.siteOptions('')}</select></div>
+      <div class="fg"><label>工單名稱</label><input id="f-title" placeholder="例：更換推桿、模組清洗、半年檢…"></div>
+      <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions('')}</select></div>
+      <div class="fg"><label>工作內容</label><textarea id="f-content" rows="3" placeholder="詳細工作事項（可留空）"></textarea></div>`;
+    document.getElementById('mFoot').innerHTML=`<span></span><div style="display:flex;gap:8px"><button class="btn btn-s" onclick="App.closeModal()">取消</button><button class="btn btn-p" onclick="App.createWo()">建立工單</button></div>`;
+    this.openModal();
+  },
+  createWo(){
+    const person=document.getElementById('f-person').value;
+    const work_date=document.getElementById('f-date').value;
+    const site=document.getElementById('f-site').value.trim();
+    const title=document.getElementById('f-title').value.trim();
+    const type=document.getElementById('f-type').value;
+    const content=document.getElementById('f-content').value.trim();
+    if(!work_date){ this.toast('請選擇工作日期'); return; }
+    if(!site && !title){ this.toast('請至少填寫案場或工單名稱'); return; }
+    const now=this.nowIso();
+    const wo={ id:this.uid(), order_no:this.orderNo(work_date), person, site, title, content, work_date, type,
+      status:'pending', result:'', created_by:this.state.me||'', created_at:now, updated_at:now };
+    this.save(wo,true);
+    this.closeModal();
+    this.toast('✅ 工單已建立');
+  },
+
+  openView(id){
+    const w=this.state.wos.find(x=>x.id===id); if(!w) return;
+    this.state.editId=id;
+    const editable=this.canEdit(w);
+    document.getElementById('mTitle').textContent=`工單 ${w.order_no||''}`;
+    if(editable){
+      document.getElementById('mBody').innerHTML=`
+        <div class="frow">
+          <div class="fg"><label>維運人員</label><select id="f-person">${this.techOptions(w.person)}</select></div>
+          <div class="fg"><label>工作日期</label><input type="date" id="f-date" value="${w.work_date||''}"></div>
+        </div>
+        <div class="fg"><label>案場 / 地點</label><select id="f-site"><option value="">—</option>${this.siteOptions(w.site)}</select></div>
+        <div class="fg"><label>工單名稱</label><input id="f-title" value="${this.esc(w.title)}"></div>
+        <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions(w.type)}</select></div>
+        <div class="fg"><label>工作內容</label><textarea id="f-content" rows="2">${this.esc(w.content)}</textarea></div>
+        <div class="fg"><label>工單狀態</label>
+          <div class="stbtns">
+            <button type="button" class="stbtn pending ${!this.isDone(w)?'on':''}" id="sb-pending" onclick="App.pickStatus('pending')">● 待執行</button>
+            <button type="button" class="stbtn done ${this.isDone(w)?'on':''}" id="sb-done" onclick="App.pickStatus('done')">✓ 已執行</button>
+          </div>
+        </div>
+        <div class="fg"><label>執行備註 / 結果</label><textarea id="f-result" rows="2" placeholder="完成時填寫執行結果或相關說明">${this.esc(w.result)}</textarea></div>
+        <div class="inforow"><span class="k">最後更新</span><span class="v">${this.fmtTime(w.updated_at||w.created_at)}</span></div>`;
+      document.getElementById('mFoot').innerHTML=`<button class="btn btn-red" onclick="App.deleteWo()">刪除</button><div style="display:flex;gap:8px"><button class="btn btn-s" onclick="App.closeModal()">取消</button><button class="btn btn-p" onclick="App.saveEdit()">儲存</button></div>`;
+      this._pickStatus=w.status||'pending';
+    } else {
+      const rows=[['工單編號',w.order_no],['維運人員',w.person],['工作日期',w.work_date],['案場',w.site],['工單名稱',w.title],['工作類型',w.type],['工作內容',w.content||'—'],['狀態',this.isDone(w)?'已執行':'待執行'],['執行備註',w.result||'—'],['最後更新',this.fmtTime(w.updated_at||w.created_at)]];
+      document.getElementById('mBody').innerHTML=rows.map(([k,v])=>`<div class="inforow"><span class="k">${k}</span><span class="v">${this.esc(v||'—')}</span></div>`).join('')
+        +`<div class="hint" style="margin-top:12px">只有本人、建立者或管理者可編輯此工單。右上角切換「管理者」或把「我是」設為此技師即可編輯。</div>`;
+      document.getElementById('mFoot').innerHTML=`<span></span><button class="btn btn-s" onclick="App.closeModal()">關閉</button>`;
+    }
+    this.openModal();
+  },
+  pickStatus(s){ this._pickStatus=s; document.getElementById('sb-pending').classList.toggle('on',s==='pending'); document.getElementById('sb-done').classList.toggle('on',s==='done'); },
+  saveEdit(){
+    const w=this.state.wos.find(x=>x.id===this.state.editId); if(!w) return;
+    const upd={ ...w,
+      person:document.getElementById('f-person').value,
+      work_date:document.getElementById('f-date').value,
+      site:document.getElementById('f-site').value.trim(),
+      title:document.getElementById('f-title').value.trim(),
+      type:document.getElementById('f-type').value,
+      content:document.getElementById('f-content').value.trim(),
+      status:this._pickStatus||'pending',
+      result:document.getElementById('f-result').value.trim(),
+      updated_at:this.nowIso() };
+    this.save(upd,false); this.closeModal(); this.toast('✅ 已儲存');
+  },
+  deleteWo(){ if(!confirm('確定要刪除這筆工單嗎？')) return; this.remove(this.state.editId); this.closeModal(); this.toast('🗑 已刪除'); },
+
+  openModal(){ document.getElementById('ov').classList.add('open'); },
+  closeModal(){ document.getElementById('ov').classList.remove('open'); this.state.editId=null; },
+
+  // ── 總結報告 ──
+  reportQuickSilent(which){ const t=new Date(); let s,e;
+    if(which==='thisMonth'){ s=new Date(t.getFullYear(),t.getMonth(),1); e=new Date(t.getFullYear(),t.getMonth()+1,0); }
+    else if(which==='lastMonth'){ s=new Date(t.getFullYear(),t.getMonth()-1,1); e=new Date(t.getFullYear(),t.getMonth(),0); }
+    else { s=new Date(t.getFullYear(),0,1); e=new Date(t.getFullYear(),11,31); }
+    document.getElementById('rf-start').value=this.iso(s); document.getElementById('rf-end').value=this.iso(e); },
+  reportQuick(w){ this.reportQuickSilent(w); this.renderReport(); },
+  getReportData(){
+    const g=id=>document.getElementById(id).value;
+    const start=g('rf-start'),end=g('rf-end'),person=g('rf-person'),status=g('rf-status'),site=g('rf-site'),type=g('rf-type');
+    let list=this.state.wos.filter(w=>{
+      if(!w.work_date) return false;
+      if(start && w.work_date<start) return false;
+      if(end && w.work_date>end) return false;
+      if(person && w.person!==person) return false;
+      if(site && w.site!==site) return false;
+      if(type && w.type!==type) return false;
+      if(status==='done' && !this.isDone(w)) return false;
+      if(status==='pending' && this.isDone(w)) return false;
+      return this.matchQ(w);
+    });
+    list.sort((a,b)=>(a.work_date||'').localeCompare(b.work_date||'')||(a.person||'').localeCompare(b.person||''));
+    return {start,end,person,status,site,type,list};
+  },
+  renderReport(){
+    const {start,end,list}=this.getReportData();
+    document.getElementById('rangeLbl').textContent=(start&&end)?`區間：${start} ～ ${end}（共 ${list.length} 筆）`:`共 ${list.length} 筆`;
+    const total=list.length, done=list.filter(w=>this.isDone(w)).length, pending=total-done, rate=total?Math.round(done/total*100):0;
+    const byT={}; list.forEach(w=>{ const p=w.person||'（未指定）'; (byT[p]=byT[p]||{total:0,done:0,pending:0}); byT[p].total++; this.isDone(w)?byT[p].done++:byT[p].pending++; });
+    const techRows=Object.entries(byT).sort((a,b)=>b[1].total-a[1].total).map(([p,s])=>{ const r=s.total?Math.round(s.done/s.total*100):0;
+      return `<tr><td>${this.esc(p)}</td><td style="text-align:right">${s.total}</td><td style="text-align:right;color:var(--green)">${s.done}</td><td style="text-align:right;color:var(--amber)">${s.pending}</td><td><div style="display:flex;align-items:center;gap:8px"><div class="prog" style="flex:1"><span style="width:${r}%"></span></div><span style="font-size:11px;min-width:34px;text-align:right">${r}%</span></div></td></tr>`;
+    }).join('')||`<tr><td colspan="5" style="text-align:center;color:var(--t3)">無資料</td></tr>`;
+    const detail=list.map(w=>`<tr class="clk" onclick="App.openView('${w.id}')">
+      <td style="white-space:nowrap">${w.work_date||'—'}</td><td>${this.esc(w.person||'（未指定）')}</td><td>${this.esc(w.site||'—')}</td>
+      <td>${this.esc(w.title||'—')}</td><td>${this.esc(w.type||'—')}</td>
+      <td><span class="badge ${this.isDone(w)?'done':'pending'}">${this.isDone(w)?'已執行':'待執行'}</span></td>
+      <td style="color:var(--t2)">${this.esc(w.result||w.content||'—')}</td></tr>`).join('')||`<tr><td colspan="7" class="empty">此區間／條件下沒有工單</td></tr>`;
+    document.getElementById('repBody').innerHTML=`
+      <div class="sect">📊 整體工作統計</div>
+      <div class="stat-grid">
+        <div class="stat"><div class="v">${total}</div><div class="l">工單總數</div></div>
+        <div class="stat"><div class="v" style="color:var(--amber)">${pending}</div><div class="l">待執行</div></div>
+        <div class="stat"><div class="v" style="color:var(--green)">${done}</div><div class="l">已執行</div></div>
+        <div class="stat"><div class="v" style="color:var(--blue)">${rate}%</div><div class="l">完成率</div></div>
+        <div class="stat"><div class="v">${Object.keys(byT).length}</div><div class="l">涉及人員</div></div>
+      </div>
+      <div class="sect">👷 人員工作統計</div>
+      <div class="twrap"><table class="t"><thead><tr><th>維運人員</th><th style="text-align:right">工單總數</th><th style="text-align:right">已執行</th><th style="text-align:right">待執行</th><th style="width:200px">完成率</th></tr></thead><tbody>${techRows}</tbody></table></div>
+      <div class="sect">📋 工單明細</div>
+      <div class="twrap" style="overflow-x:auto"><table class="t" style="min-width:820px"><thead><tr><th>日期</th><th>維運人員</th><th>案場</th><th>工單名稱</th><th>類型</th><th>狀態</th><th>執行備註</th></tr></thead><tbody>${detail}</tbody></table></div>`;
+  },
+
+  exportExcel(){
+    if(typeof XLSX==='undefined'){ this.toast('⚠️ Excel 元件尚未載入，請檢查網路',4000); return; }
+    const {start,end,person,status,site,type,list}=this.getReportData();
+    const total=list.length, done=list.filter(w=>this.isDone(w)).length, pending=total-done, rate=total?Math.round(done/total*100):0;
+    const sl={all:'全部',pending:'待執行',done:'已執行'}[status]||'全部';
+    const byT={}; list.forEach(w=>{ const p=w.person||'（未指定）'; (byT[p]=byT[p]||{total:0,done:0,pending:0}); byT[p].total++; this.isDone(w)?byT[p].done++:byT[p].pending++; });
+    const sum=[['工單總結報告'],['日期區間',`${start||'—'} ～ ${end||'—'}`],
+      ['篩選 — 人員',person||'全部','狀態',sl,'案場',site||'全部','類型',type||'全部'],[],
+      ['整體統計'],['工單總數',total],['待執行',pending],['已執行',done],['完成率',rate+'%'],[],
+      ['各技師統計'],['維運人員','工單總數','已執行','待執行','完成率'],
+      ...Object.entries(byT).sort((a,b)=>b[1].total-a[1].total).map(([p,s])=>[p,s.total,s.done,s.pending,(s.total?Math.round(s.done/s.total*100):0)+'%'])];
+    const det=[['工單編號','日期','維運人員','案場 / 專案','工單名稱','工作類型','狀態','執行備註 / 結果'],
+      ...list.map(w=>[w.order_no||'',w.work_date||'',w.person||'（未指定）',w.site||'',w.title||'',w.type||'',this.isDone(w)?'已執行':'待執行',w.result||w.content||''])];
+    const wb=XLSX.utils.book_new();
+    const w1=XLSX.utils.aoa_to_sheet(sum); w1['!cols']=[{wch:14},{wch:14},{wch:10},{wch:10},{wch:10},{wch:12},{wch:8},{wch:10}];
+    const w2=XLSX.utils.aoa_to_sheet(det); w2['!cols']=[{wch:16},{wch:12},{wch:12},{wch:20},{wch:20},{wch:12},{wch:9},{wch:36}];
+    XLSX.utils.book_append_sheet(wb,w1,'統計'); XLSX.utils.book_append_sheet(wb,w2,'工單明細');
+    XLSX.writeFile(wb,`工單總結報告_${start||''}_${end||''}.xlsx`);
+  },
+  exportPdf(){
+    const body=document.getElementById('repBody'); if(!body.innerHTML.trim()){ this.toast('請先產生報告'); return; }
+    const {start,end,person,status,site,type}=this.getReportData();
+    const sl={all:'全部',pending:'待執行',done:'已執行'}[status]||'全部';
+    const meta=`日期區間：${start||'—'} ～ ${end||'—'}　|　人員：${person||'全部'}　|　狀態：${sl}　|　案場：${site||'全部'}　|　類型：${type||'全部'}`;
+    const inner=body.innerHTML.replace(/ onclick="[^"]*"/g,'').replace(/class="clk"/g,'').replace(/min-width:820px/g,'width:100%');
+    const w=window.open('','_blank'); if(!w){ this.toast('瀏覽器擋了彈出視窗，請允許後再試',4000); return; }
+    const css='body{font-family:-apple-system,"Microsoft JhengHei",sans-serif;color:#163a27;padding:24px;}h1{font-size:20px;margin-bottom:4px;}.meta{font-size:12px;color:#555;margin-bottom:16px;}.sect{font-size:14px;font-weight:700;margin:18px 0 8px;}table{width:100%;border-collapse:collapse;margin-bottom:8px;}th,td{border:1px solid #cfe3d6;padding:6px 9px;font-size:12px;text-align:left;}th{background:#e8f5ee;}.stat-grid{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px;}.stat{border:1px solid #cfe3d6;border-radius:8px;padding:10px 16px;min-width:92px;}.stat .v{font-size:22px;font-weight:700;}.stat .l{font-size:11px;color:#555;}.prog{height:8px;background:#d4ebdd;border-radius:9px;overflow:hidden;}.prog>span{display:block;height:100%;background:#27ae60;}.badge{padding:2px 8px;border-radius:9px;font-size:10px;font-weight:600;}.twrap{border:none;}@media print{@page{margin:12mm;}}';
+    w.document.write('<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8"><title>工單總結報告 '+(start||'')+'~'+(end||'')+'</title><style>'+css+'</style></head><body><h1>📈 工單總結報告</h1><div class="meta">'+meta+'</div>'+inner+'<scr'+'ipt>window.onload=function(){setTimeout(function(){window.print();},300);};</scr'+'ipt></body></html>');
+    w.document.close();
+  },
+
+  // ── 下載週班表圖片（canvas 自繪，字清楚）──
+  downloadImage(){
+    const days=[]; for(let i=0;i<7;i++){ const d=new Date(this.state.weekStart); d.setDate(d.getDate()+i); days.push(d); }
+    const dpr=2, NAME_W=130, COL_W=180, HEAD_H=54, PAD=28, TITLE_H=58, F={head:17,name:17,site:15,note:13,title:26};
+    // 量每列高度
+    const rowItems=TECHS.map(t=>days.map(d=>this.state.wos.filter(w=>w.work_date===this.iso(d)&&w.person===t)));
+    const rowH=rowItems.map(cols=>{ const maxN=Math.max(1,...cols.map(c=>c.length)); return Math.max(56, 14+maxN*40); });
+    const W=NAME_W+COL_W*7+PAD*2, H=TITLE_H+HEAD_H+rowH.reduce((a,b)=>a+b,0)+PAD*2;
+    const cv=document.createElement('canvas'); cv.width=W*dpr; cv.height=H*dpr; const g=cv.getContext('2d'); g.scale(dpr,dpr);
+    g.fillStyle='#fff'; g.fillRect(0,0,W,H);
+    g.fillStyle='#163a27'; g.font=`800 ${F.title}px "Microsoft JhengHei",sans-serif`; g.textBaseline='middle';
+    g.fillText(`綠源維運 人員週班表　${days[0].getFullYear()}/${days[0].getMonth()+1}/${days[0].getDate()} － ${days[6].getMonth()+1}/${days[6].getDate()}`, PAD, PAD+TITLE_H/2);
+    let y=PAD+TITLE_H;
+    const x0=PAD;
+    // 表頭
+    g.fillStyle='#e8f5ee'; g.fillRect(x0,y,NAME_W+COL_W*7,HEAD_H);
+    g.fillStyle='#246b43'; g.font=`700 ${F.head}px "Microsoft JhengHei",sans-serif`; g.textAlign='center';
+    g.fillText('技師', x0+NAME_W/2, y+HEAD_H/2);
+    days.forEach((d,i)=>{ const we=d.getDay()===0||d.getDay()===6; g.fillStyle=we?'#c0392b':'#246b43'; g.fillText(`${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）`, x0+NAME_W+COL_W*i+COL_W/2, y+HEAD_H/2); });
+    y+=HEAD_H;
+    TECHS.forEach((t,ri)=>{
+      const rh=rowH[ri];
+      g.strokeStyle='#e3f0e8'; g.lineWidth=1; g.strokeRect(x0,y,NAME_W+COL_W*7,rh);
+      g.fillStyle='#f3faf5'; g.fillRect(x0,y,NAME_W,rh);
+      g.fillStyle='#163a27'; g.font=`700 ${F.name}px "Microsoft JhengHei",sans-serif`; g.textAlign='center'; g.fillText(t,x0+NAME_W/2,y+rh/2);
+      days.forEach((d,ci)=>{
+        const cx=x0+NAME_W+COL_W*ci; g.strokeStyle='#e3f0e8'; g.strokeRect(cx,y,COL_W,rh);
+        const items=rowItems[ri][ci]; let iy=y+10;
+        items.forEach(w=>{ const done=this.isDone(w);
+          g.fillStyle=done?'#e3f6ea':'#fff4e2'; g.fillRect(cx+6,iy,COL_W-12,34);
+          g.fillStyle=done?'#27ae60':'#e08a1e'; g.fillRect(cx+6,iy,3,34);
+          g.textAlign='left'; g.fillStyle='#163a27'; g.font=`700 ${F.site}px "Microsoft JhengHei",sans-serif`;
+          g.fillText(this.cut(g,w.site||w.title||'工單',COL_W-24), cx+13, iy+12);
+          g.fillStyle='#3d6e50'; g.font=`${F.note}px "Microsoft JhengHei",sans-serif`;
+          g.fillText(this.cut(g,(w.title&&w.site?w.title:w.content)||(done?'已執行':'待執行'),COL_W-24), cx+13, iy+26);
+          iy+=40;
+        });
+      });
+      y+=rh;
+    });
+    cv.toBlob(b=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=`人員週班表_${this.iso(days[0])}_${this.iso(days[6])}.jpg`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); this.toast('✅ 已下載圖片'); },'image/jpeg',0.95);
+  },
+  cut(g,s,max){ s=String(s||''); if(g.measureText(s).width<=max) return s; while(s.length&&g.measureText(s+'…').width>max) s=s.slice(0,-1); return s+'…'; },
+
+  // ── toast ──
+  toast(msg,ms=2600){ const el=document.getElementById('toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(this._tt); this._tt=setTimeout(()=>el.classList.remove('show'),ms); },
+};
+
+document.addEventListener('DOMContentLoaded',()=>App.init());
+</script>
+</body>
+</html>
