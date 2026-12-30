@@ -531,13 +531,14 @@ const App = {
     const el=document.getElementById('siteList'); if(!el) return;
     if(!list.length){ el.innerHTML='<div class="empty">尚無案場資料</div>'; return; }
     el.innerHTML=`<div class="twrap"><table class="t">
-      <thead><tr><th>區域</th><th>客戶</th><th>案場</th><th style="text-align:right">容量(kW)</th><th>主負責人</th>${admin?'<th>操作</th>':''}</tr></thead>
+      <thead><tr><th>區域</th><th>客戶</th><th>案場</th><th style="text-align:right">容量(kW)</th><th>主負責人</th><th>狀態</th>${admin?'<th>操作</th>':''}</tr></thead>
       <tbody>${list.map(s=>`<tr${admin?` class="clk" onclick="App.openSiteEdit('${s.id}')"`:''}>
         <td>${this.esc(s.region||'—')}</td>
         <td>${this.esc(s.customer||'—')}</td>
         <td style="font-weight:600">${this.esc(s.name)}</td>
         <td style="text-align:right">${(s.capacity||s.capacity===0)?s.capacity:'—'}</td>
         <td>${this.esc(s.owner||'—')}</td>
+        <td><span class="badge ${s.active?'done':'incomplete'}">${s.active?'啟用':'停用'}</span></td>
         ${admin?`<td onclick="event.stopPropagation()"><button class="btn btn-s btn-sm" onclick="App.toggleSite('${s.id}')">${s.active?'停用':'啟用'}</button></td>`:''}
       </tr>`).join('')}</tbody></table></div>
       ${admin?'':'<div class="hint" style="margin-top:12px">僅管理員可新增或編輯案場（請以公司帳號登入）。</div>'}`;
