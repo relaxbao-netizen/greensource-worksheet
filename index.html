@@ -156,11 +156,6 @@ table.t tr.clk{cursor:pointer;} table.t tr.clk:hover td{background:var(--g-l);}
   <button class="tab" data-pg="orders" onclick="App.go('orders')">📋 工單管理</button>
   <button class="tab" data-pg="report" onclick="App.go('report')">📈 工單總結報告</button>
   <div class="tb-right">
-    <div class="sync" id="syncDot" title="雲端同步狀態"><span class="d"></span><span id="syncTxt">雲端</span></div>
-    <div class="me-pick">
-      <span>我是</span>
-      <select id="mePick" onchange="App.setMe(this.value)"></select>
-    </div>
     <div id="auth-box" class="auth-box"></div>
     <div class="tb-search"><input id="search" type="text" placeholder="搜尋…" oninput="App.search(this.value)"></div>
   </div>
@@ -401,7 +396,7 @@ const App = {
   nowIso(){ return new Date().toISOString(); },
   fmtTime(t){ if(!t) return '—'; const d=new Date(t); if(isNaN(d)) return t; const p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; },
   fillSelect(id,arr,allLabel){ const el=document.getElementById(id); if(!el)return; el.innerHTML=`<option value="">${allLabel}</option>`+arr.map(x=>`<option value="${this.esc(x)}">${this.esc(x)}</option>`).join(''); },
-  fillMePicker(){ const el=document.getElementById('mePick'); el.innerHTML=`<option value="">未選</option>`+TECHS.map(t=>`<option value="${t}"${t===this.state.me?' selected':''}>${t}</option>`).join('')+`<option value="管理員"${this.state.me==='管理員'?' selected':''}>管理員</option>`; },
+  fillMePicker(){ const el=document.getElementById('mePick'); if(!el)return; el.innerHTML=`<option value="">未選</option>`+TECHS.map(t=>`<option value="${t}"${t===this.state.me?' selected':''}>${t}</option>`).join('')+`<option value="管理員"${this.state.me==='管理員'?' selected':''}>管理員</option>`; },
 
   setMe(v){ this.state.me=v; localStorage.setItem('ws_me',v);
     // 登入狀態下記住「此 Email＝哪位技師」，下次登入自動帶入（不覆寫管理員/啟用欄）
