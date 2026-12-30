@@ -255,7 +255,7 @@ const LOG_TABLE = 'ws_wo_logs';   // 工單狀態異動歷程
 // ===== Google 登入（機制同工程戰情室；同網域沿用同一把 OAuth 用戶端 ID）=====
 const GOOGLE_CLIENT_ID = '673692132426-i5jcda1ojh535j72njtgm2pnaaed9ggo.apps.googleusercontent.com';
 const BOOTSTRAP_ADMINS = ['sophia.yeh@greensource-tech.com']; // 首次登入即為管理員的白名單
-const ALLOW_DOMAIN = '';          // 留空＝不限網域；設 'greensource-tech.com' 則只允許公司帳號登入
+const ALLOW_DOMAIN = 'greensource-tech.com';   // 只允許公司網域的 Google 帳號登入（留空＝不限）
 let currentUser = null;           // 未登入=null；登入後 {email,name,picture,isAdmin,active}
 const USERS_TABLE = 'app_users';
 
