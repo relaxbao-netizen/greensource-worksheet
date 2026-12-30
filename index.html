@@ -158,6 +158,7 @@ table.t tr.clk{cursor:pointer;} table.t tr.clk:hover td{background:var(--g-l);}
   <button class="tab active" data-pg="staff" onclick="App.go('staff')">👷 人員週班表</button>
   <button class="tab" data-pg="orders" onclick="App.go('orders')">📋 工單管理</button>
   <button class="tab" data-pg="report" onclick="App.go('report')">📈 工單總結報告</button>
+  <button class="tab" data-pg="sites" onclick="App.go('sites')">🏢 案場管理</button>
   <div class="tb-right">
     <div id="auth-box" class="auth-box"></div>
   </div>
@@ -227,6 +228,15 @@ table.t tr.clk{cursor:pointer;} table.t tr.clk:hover td{background:var(--g-l);}
     <div id="repBody"></div>
   </div>
 
+  <!-- ══ 案場管理 ══ -->
+  <div class="page" id="pg-sites">
+    <div class="ph">
+      <div class="ph-l"><h1>🏢 案場管理</h1><p id="siteCount">維護案場清單（區域、客戶、容量、主負責人）</p></div>
+      <div class="ph-a" id="siteAddWrap"></div>
+    </div>
+    <div id="siteList"></div>
+  </div>
+
 </div>
 
 <!-- 工單 Modal -->
@@ -284,7 +294,7 @@ const ANNUAL_PLAN = [["北部","東安","東培龍潭",1279.46,"葉祐君",{"4":
 // App
 // ═══════════════════════════════════════════════════════════
 const App = {
-  state:{ page:'staff', wos:[], logs:[], weekStart:null, ordFilter:'all', q:'', me:'', admin:false, cloud:false, addPrefill:null, editId:null },
+  state:{ page:'staff', wos:[], logs:[], sites:[], weekStart:null, ordFilter:'all', q:'', me:'', admin:false, cloud:false, addPrefill:null, editId:null, siteEditId:null },
 
   async init(){
     this.state.me = localStorage.getItem('ws_me') || '';
@@ -301,6 +311,7 @@ const App = {
     this.reportQuickSilent('thisMonth');
     await this.loadAll();
     await this.loadLogs();
+    await this.loadSites();
     this.renderAll();
     initGoogleAuth();   // 啟用 Google 登入
     // 25 秒輪詢（多人即時同步）；開著視窗時暫停
@@ -413,7 +424,7 @@ const App = {
 
   // ── 導覽 ──
   go(pg){ this.state.page=pg; document.querySelectorAll('.page').forEach(p=>p.classList.remove('active')); document.getElementById('pg-'+pg).classList.add('active'); document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.pg===pg)); this.renderAll(); },
-  renderAll(){ this.renderGrid(); if(this.state.page==='orders') this.renderOrders(); if(this.state.page==='report') this.renderReport(); },
+  renderAll(){ this.renderGrid(); if(this.state.page==='orders') this.renderOrders(); if(this.state.page==='report') this.renderReport(); if(this.state.page==='sites') this.renderSites(); },
   search(q){ this.state.q=q.trim(); this.renderAll(); },
   matchQ(w){ if(!this.state.q) return true; const s=this.state.q.toLowerCase(); return [w.person,w.site,w.title,w.content,w.type,w.result].some(x=>String(x||'').toLowerCase().includes(s)); },
 
@@ -479,7 +490,111 @@ const App = {
   },
 
   // ── Modal：新增 / 檢視編輯 ──
-  siteOptions(cur){ const groups=[['案場',SITES],['其他',NON_SITE]]; return groups.map(([g,arr])=>`<optgroup label="${g}">${arr.map(s=>`<option value="${this.esc(s)}"${s===cur?' selected':''}>${this.esc(s)}</option>`).join('')}</optgroup>`).join(''); },
+  siteOptions(cur){
+    const names=this.activeSiteNames();
+    let html='';
+    if(cur && !names.includes(cur) && !NON_SITE.includes(cur)) html+=`<optgroup label="目前"><option value="${this.esc(cur)}" selected>${this.esc(cur)}</option></optgroup>`;
+    html+=`<optgroup label="案場">${names.map(s=>`<option value="${this.esc(s)}"${s===cur?' selected':''}>${this.esc(s)}</option>`).join('')}</optgroup>`;
+    html+=`<optgroup label="其他">${NON_SITE.map(s=>`<option value="${this.esc(s)}"${s===cur?' selected':''}>${this.esc(s)}</option>`).join('')}</optgroup>`;
+    return html;
+  },
+
+  // ── 案場主檔（案場管理）──
+  buildDefaultSites(){ return SITES.map((name,i)=>{ const p=ANNUAL_PLAN[i]||[]; return { id:'site-'+String(i).padStart(2,'0'), name, region:p[0]||'', customer:p[1]||'', capacity:(typeof p[3]==='number'?p[3]:null), owner:this.normTech(p[4]||'')||'', active:true, sort:i }; }); },
+  normSite(s){ return { id:s.id, name:s.name||'', region:s.region||'', customer:s.customer||'', capacity:(s.capacity===0||s.capacity)?s.capacity:null, owner:s.owner||'', active:s.active!==false, sort:(typeof s.sort==='number'?s.sort:0) }; },
+  lsGetSites(){ try{ return JSON.parse(localStorage.getItem('ws_sites_cache')||'null'); }catch(e){ return null; } },
+  lsSetSites(a){ localStorage.setItem('ws_sites_cache', JSON.stringify(a)); },
+  async loadSites(){
+    if(sb){
+      try{
+        const {data,error}=await sb.from('ws_sites').select('*').order('sort',{ascending:true});
+        if(error) throw error;
+        if(data && data.length){ this.state.sites=data.map(this.normSite); this.lsSetSites(this.state.sites); this.refreshSiteSelects(); return; }
+        // 表存在但為空 → 自動種入內建案場
+        const seed=this.buildDefaultSites();
+        try{ await sb.from('ws_sites').insert(seed); }catch(e){ console.warn('[案場] 種子寫入失敗', e.message||e); }
+        this.state.sites=seed; this.lsSetSites(seed); this.refreshSiteSelects(); return;
+      }catch(e){ console.warn('[Supabase] 案場讀取失敗，改用本機', e.message||e); }
+    }
+    this.state.sites = (this.lsGetSites()||this.buildDefaultSites()).map(this.normSite);
+    this.lsSetSites(this.state.sites); this.refreshSiteSelects();
+  },
+  sitesSorted(){ return [...this.state.sites].sort((a,b)=>((a.sort||0)-(b.sort||0))||String(a.name).localeCompare(String(b.name))); },
+  activeSiteNames(){ const s=this.sitesSorted().filter(x=>x.active).map(x=>x.name); return s.length?s:SITES; },
+  refreshSiteSelects(){ const names=this.activeSiteNames(); this.fillSelect('of-site',[...names,...NON_SITE],'全部案場'); this.fillSelect('rf-site',[...names,...NON_SITE],'全部案場'); },
+  renderSites(){
+    const admin=this.state.admin;
+    const addWrap=document.getElementById('siteAddWrap');
+    if(addWrap) addWrap.innerHTML = admin?`<button class="btn btn-p" onclick="App.openSiteEdit()">＋ 新增案場</button>`:'';
+    const list=this.sitesSorted();
+    const cnt=document.getElementById('siteCount'); if(cnt) cnt.textContent=`共 ${list.length} 個案場（啟用 ${list.filter(s=>s.active).length}）`;
+    const el=document.getElementById('siteList'); if(!el) return;
+    if(!list.length){ el.innerHTML='<div class="empty">尚無案場資料</div>'; return; }
+    el.innerHTML=`<div class="twrap"><table class="t">
+      <thead><tr><th>區域</th><th>客戶</th><th>案場</th><th style="text-align:right">容量(kW)</th><th>主負責人</th><th>狀態</th>${admin?'<th>操作</th>':''}</tr></thead>
+      <tbody>${list.map(s=>`<tr${admin?` class="clk" onclick="App.openSiteEdit('${s.id}')"`:''}>
+        <td>${this.esc(s.region||'—')}</td>
+        <td>${this.esc(s.customer||'—')}</td>
+        <td style="font-weight:600">${this.esc(s.name)}</td>
+        <td style="text-align:right">${(s.capacity||s.capacity===0)?s.capacity:'—'}</td>
+        <td>${this.esc(s.owner||'—')}</td>
+        <td><span class="badge ${s.active?'done':'incomplete'}">${s.active?'啟用':'停用'}</span></td>
+        ${admin?`<td onclick="event.stopPropagation()"><button class="btn btn-s btn-sm" onclick="App.toggleSite('${s.id}')">${s.active?'停用':'啟用'}</button></td>`:''}
+      </tr>`).join('')}</tbody></table></div>
+      ${admin?'':'<div class="hint" style="margin-top:12px">僅管理員可新增或編輯案場（請以公司帳號登入）。</div>'}`;
+  },
+  openSiteEdit(id){
+    if(!this.state.admin){ this.toast('只有管理員可編輯案場'); return; }
+    this.state.siteEditId=id||null;
+    const s=id?this.state.sites.find(x=>x.id===id):{name:'',region:'',customer:'',capacity:'',owner:'',active:true};
+    if(!s){ return; }
+    document.getElementById('mTitle').textContent=id?'編輯案場':'新增案場';
+    const ownerOpts=`<option value="">—</option>`+TECHS.map(t=>`<option value="${t}"${t===s.owner?' selected':''}>${t}</option>`).join('');
+    document.getElementById('mBody').innerHTML=`
+      <div class="frow">
+        <div class="fg"><label>區域</label><input id="s-region" value="${this.esc(s.region)}" placeholder="北部 / 南部"></div>
+        <div class="fg"><label>客戶</label><input id="s-customer" value="${this.esc(s.customer)}"></div>
+      </div>
+      <div class="fg"><label>案場名稱</label><input id="s-name" value="${this.esc(s.name)}" placeholder="必填"></div>
+      <div class="frow">
+        <div class="fg"><label>容量（kW）</label><input id="s-capacity" type="number" min="0" step="any" value="${(s.capacity||s.capacity===0)?s.capacity:''}"></div>
+        <div class="fg"><label>主負責人</label><select id="s-owner">${ownerOpts}</select></div>
+      </div>
+      <div class="fg"><label>狀態</label><label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;font-weight:400"><input type="checkbox" id="s-active" ${s.active?'checked':''}> 啟用（取消勾選＝停用，將不出現在工單下拉）</label></div>`;
+    document.getElementById('mFoot').innerHTML=`${id?`<button class="btn btn-red" onclick="App.deleteSite()">刪除</button>`:'<span></span>'}<div style="display:flex;gap:8px"><button class="btn btn-s" onclick="App.closeModal()">取消</button><button class="btn btn-p" onclick="App.saveSite()">儲存</button></div>`;
+    this.openModal();
+  },
+  async saveSite(){
+    const name=document.getElementById('s-name').value.trim();
+    if(!name){ this.toast('請輸入案場名稱'); return; }
+    const capRaw=document.getElementById('s-capacity').value.trim();
+    const cur=this.state.siteEditId?this.state.sites.find(x=>x.id===this.state.siteEditId):null;
+    const rec={
+      id:this.state.siteEditId||('site-'+this.uid()),
+      name, region:document.getElementById('s-region').value.trim(),
+      customer:document.getElementById('s-customer').value.trim(),
+      capacity: capRaw===''?null:(+capRaw),
+      owner:document.getElementById('s-owner').value,
+      active:document.getElementById('s-active').checked,
+      sort: cur?cur.sort : (this.state.sites.length?Math.max(...this.state.sites.map(s=>s.sort||0))+1:0)
+    };
+    const arr=this.state.sites; const i=arr.findIndex(x=>x.id===rec.id);
+    if(i>=0) arr[i]=rec; else arr.push(rec);
+    this.lsSetSites(arr); this.refreshSiteSelects(); this.renderSites(); this.closeModal(); this.toast('✅ 已儲存案場');
+    if(sb){ try{ const {error}=await sb.from('ws_sites').upsert(rec); if(error) throw error; this.setCloud(true); }catch(e){ console.warn('[案場] 儲存失敗', e.message||e); this.setCloud(false); this.toast('⚠️ 雲端儲存失敗，已存本機',4000); } }
+  },
+  toggleSite(id){
+    const s=this.state.sites.find(x=>x.id===id); if(!s) return;
+    s.active=!s.active; this.lsSetSites(this.state.sites); this.refreshSiteSelects(); this.renderSites();
+    if(sb){ sb.from('ws_sites').upsert(s).then(({error})=>{ if(error){ console.warn(error); this.setCloud(false);} }); }
+  },
+  async deleteSite(){
+    const id=this.state.siteEditId; const s=this.state.sites.find(x=>x.id===id); if(!s) return;
+    const used=this.state.wos.filter(w=>w.site===s.name).length;
+    if(!confirm(`確定刪除案場「${s.name}」嗎？`+(used?`\n注意：已有 ${used} 筆工單使用此案場，刪除後工單仍保留名稱，但清單中不再可選。`:''))) return;
+    this.state.sites=this.state.sites.filter(x=>x.id!==id); this.lsSetSites(this.state.sites); this.refreshSiteSelects(); this.renderSites(); this.closeModal(); this.toast('🗑 已刪除案場');
+    if(sb){ try{ await sb.from('ws_sites').delete().eq('id',id); }catch(e){ console.warn('[案場] 刪除失敗', e.message||e); } }
+  },
   techOptions(cur){ return `<option value="">— 待指定 —</option>`+TECHS.map(t=>`<option value="${t}"${t===cur?' selected':''}>${t}</option>`).join(''); },
   typeOptions(cur){ return `<option value="">—</option>`+TYPES.map(t=>`<option value="${this.esc(t)}"${t===cur?' selected':''}>${this.esc(t)}</option>`).join(''); },
 

@@ -82,3 +82,27 @@ alter table public.app_users enable row level security;
 drop policy if exists app_users_all on public.app_users;
 create policy app_users_all on public.app_users
   for all using (true) with check (true);
+
+
+-- ═══════════════════════════════════════════════════════════
+-- 案場主檔（案場管理區）
+-- 第一次載入且此表為空時，網頁會自動種入內建 30 個案場
+-- （名稱＋區域／客戶／容量／主負責人）。之後可在「案場管理」分頁維護。
+-- ═══════════════════════════════════════════════════════════
+create table if not exists public.ws_sites (
+  id         text primary key,
+  name       text not null,          -- 案場名稱（工單下拉顯示用）
+  region     text,                   -- 區域（北部／南部…）
+  customer   text,                   -- 客戶
+  capacity   numeric,                -- 容量（kW）
+  owner      text,                   -- 主負責人
+  active     boolean default true,   -- 是否啟用（false＝停用，不出現在工單下拉）
+  sort       int default 0,          -- 排序
+  created_at timestamptz default now()
+);
+
+alter table public.ws_sites enable row level security;
+
+drop policy if exists ws_sites_all on public.ws_sites;
+create policy ws_sites_all on public.ws_sites
+  for all using (true) with check (true);
