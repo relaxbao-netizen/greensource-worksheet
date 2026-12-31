@@ -91,6 +91,7 @@ a{color:inherit;}
 /* badges / chips */
 .badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;}
 .badge.done{background:var(--green-l);color:var(--green);} .badge.pending{background:var(--amber-l);color:var(--amber);} .badge.incomplete{background:var(--red-l);color:var(--red);}
+.badge.off{background:#eceff1;color:#78909c;} .badge.expire{background:var(--red-l);color:var(--red);}
 .stabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;}
 .stab{padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--t2);}
 .stab.active{background:var(--g);color:#fff;border-color:var(--g);}
@@ -526,6 +527,28 @@ const App = {
   },
 
   // ── 案場主檔（案場管理）──
+  // 合約期間解析：支援「起日~N年」「起日~」「~到期日」；年份可為民國3碼或西元4碼，缺月/日補1
+  parseCDate(str){
+    const m=String(str||'').trim().match(/^(\d{2,4})(?:\/(\d{1,2}))?(?:\/(\d{1,2}))?$/);
+    if(!m) return null;
+    let y=+m[1]; if(y<1911) y+=1911;
+    return new Date(y,(m[2]?+m[2]:1)-1,(m[3]?+m[3]:1));
+  },
+  contractInfo(raw){
+    const s=String(raw||'').trim();
+    if(!s) return {start:null,end:null,open:false};
+    if(s[0]==='~') return {start:null,end:this.parseCDate(s.slice(1)),open:false};
+    const i=s.indexOf('~'); const a=i<0?s:s.slice(0,i); const tail=(i<0?'':s.slice(i+1)).trim();
+    const start=this.parseCDate(a);
+    if(i<0) return {start,end:null,open:false};          // 只有起日、無「~」
+    if(!tail) return {start,end:null,open:true};          // 起日~（無期限/未定）
+    const ny=tail.match(/(\d+)\s*年/);
+    if(ny && start){ const e=new Date(start.getFullYear()+(+ny[1]),start.getMonth(),start.getDate()); e.setDate(e.getDate()-1); return {start,end:e,open:false}; }
+    return {start,end:this.parseCDate(tail),open:false};
+  },
+  fmtCDate(d){ return d?`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`:'—'; },
+  isExpired(raw){ const c=this.contractInfo(raw); if(!c.end) return false; const t=new Date(); t.setHours(0,0,0,0); return c.end<t; },
+  siteStatus(s){ if(this.isExpired(s.contract)) return {label:'已到期',cls:'expire'}; return s.active?{label:'啟用',cls:'done'}:{label:'停用',cls:'off'}; },
   buildDefaultSites(){ return SITES.map((name,i)=>{ const p=ANNUAL_PLAN[i]||[]; return { id:'site-'+String(i).padStart(2,'0'), name, region:p[0]||'', customer:p[1]||'', capacity:(typeof p[3]==='number'?p[3]:null), owner:this.normTech(p[4]||'')||'', contract:SITE_CONTRACT[name]||'', active:true, sort:i }; }); },
   normSite(s){ return { id:s.id, name:s.name||'', region:s.region||'', customer:s.customer||'', capacity:(s.capacity===0||s.capacity)?s.capacity:null, owner:s.owner||'', contract:(s.contract||SITE_CONTRACT[s.name]||''), active:s.active!==false, sort:(typeof s.sort==='number'?s.sort:0) }; },
   lsGetSites(){ try{ return JSON.parse(localStorage.getItem('ws_sites_cache')||'null'); }catch(e){ return null; } },
@@ -546,28 +569,29 @@ const App = {
     this.lsSetSites(this.state.sites); this.refreshSiteSelects();
   },
   sitesSorted(){ return [...this.state.sites].sort((a,b)=>((a.sort||0)-(b.sort||0))||String(a.name).localeCompare(String(b.name))); },
-  activeSiteNames(){ const s=this.sitesSorted().filter(x=>x.active).map(x=>x.name); return s.length?s:SITES; },
+  activeSiteNames(){ const s=this.sitesSorted().filter(x=>x.active && !this.isExpired(x.contract)).map(x=>x.name); return s.length?s:SITES; },
   refreshSiteSelects(){ const names=this.activeSiteNames(); this.fillSelect('of-site',[...names,...NON_SITE],'全部案場'); this.fillSelect('rf-site',[...names,...NON_SITE],'全部案場'); },
   renderSites(){
     const admin=this.state.admin;
     const addWrap=document.getElementById('siteAddWrap');
     if(addWrap) addWrap.innerHTML = admin?`<button class="btn btn-p" onclick="App.openSiteEdit()">＋ 新增案場</button>`:'';
     const list=this.sitesSorted();
-    const cnt=document.getElementById('siteCount'); if(cnt) cnt.textContent=`共 ${list.length} 個案場（啟用 ${list.filter(s=>s.active).length}）`;
+    const cnt=document.getElementById('siteCount'); if(cnt){ const exp=list.filter(s=>this.isExpired(s.contract)).length; cnt.textContent=`共 ${list.length} 個案場（啟用 ${list.filter(s=>s.active && !this.isExpired(s.contract)).length}${exp?`、已到期 ${exp}`:''}）`; }
     const el=document.getElementById('siteList'); if(!el) return;
     if(!list.length){ el.innerHTML='<div class="empty">尚無案場資料</div>'; return; }
     el.innerHTML=`<div class="twrap"><table class="t">
-      <thead><tr><th>區域</th><th>客戶</th><th>案場</th><th style="text-align:right">容量(kW)</th><th>主負責人</th><th>合約期間</th><th>狀態</th>${admin?'<th>操作</th>':''}</tr></thead>
-      <tbody>${list.map(s=>`<tr${admin?` class="clk" onclick="App.openSiteEdit('${s.id}')"`:''}>
+      <thead><tr><th>區域</th><th>客戶</th><th>案場</th><th style="text-align:right">容量(kW)</th><th>主負責人</th><th>合約起日</th><th>到期日</th><th>狀態</th>${admin?'<th>操作</th>':''}</tr></thead>
+      <tbody>${list.map(s=>{const ci=this.contractInfo(s.contract);const exp=this.isExpired(s.contract);const st=this.siteStatus(s);return `<tr${admin?` class="clk" onclick="App.openSiteEdit('${s.id}')"`:''}>
         <td>${this.esc(s.region||'—')}</td>
         <td>${this.esc(s.customer||'—')}</td>
         <td style="font-weight:600">${this.esc(s.name)}</td>
         <td style="text-align:right">${(s.capacity||s.capacity===0)?s.capacity:'—'}</td>
         <td>${this.esc(s.owner||'—')}</td>
-        <td style="white-space:nowrap">${this.esc(s.contract||'—')}</td>
-        <td><span class="badge ${s.active?'done':'incomplete'}">${s.active?'啟用':'停用'}</span></td>
+        <td style="white-space:nowrap">${ci.start?this.fmtCDate(ci.start):'—'}</td>
+        <td style="white-space:nowrap">${ci.open?'<span style="color:#999">無期限</span>':(ci.end?`<span${exp?' style="color:var(--red);font-weight:700"':''}>${this.fmtCDate(ci.end)}${exp?'（已到期）':''}</span>`:'—')}</td>
+        <td><span class="badge ${st.cls}">${st.label}</span></td>
         ${admin?`<td onclick="event.stopPropagation()"><button class="btn btn-s btn-sm" onclick="App.toggleSite('${s.id}')">${s.active?'停用':'啟用'}</button></td>`:''}
-      </tr>`).join('')}</tbody></table></div>
+      </tr>`;}).join('')}</tbody></table></div>
       ${admin?'':'<div class="hint" style="margin-top:12px">僅管理員可新增或編輯案場（請以公司帳號登入）。</div>'}`;
   },
   openSiteEdit(id){
@@ -587,7 +611,7 @@ const App = {
         <div class="fg"><label>容量（kW）</label><input id="s-capacity" type="number" min="0" step="any" value="${(s.capacity||s.capacity===0)?s.capacity:''}"></div>
         <div class="fg"><label>主負責人</label><select id="s-owner">${ownerOpts}</select></div>
       </div>
-      <div class="fg"><label>合約期間</label><input id="s-contract" value="${this.esc(s.contract||'')}" placeholder="如 2024/4/1~5年"></div>
+      <div class="fg"><label>合約期間</label><input id="s-contract" value="${this.esc(s.contract||'')}" placeholder="起日~年數（如 2024/4/1~5年）或 ~到期日"><div class="hint" style="margin-top:4px">格式：<b>起日~年數</b>（2024/4/1~5年）、<b>起日~</b>（無期限）或 <b>~到期日</b>。到期後狀態會自動變「已到期」並退出工單下拉。</div></div>
       <div class="fg"><label>狀態</label><label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;font-weight:400"><input type="checkbox" id="s-active" ${s.active?'checked':''}> 啟用（取消勾選＝停用，將不出現在工單下拉）</label></div>`;
     document.getElementById('mFoot').innerHTML=`${id?`<button class="btn btn-red" onclick="App.deleteSite()">刪除</button>`:'<span></span>'}<div style="display:flex;gap:8px"><button class="btn btn-s" onclick="App.closeModal()">取消</button><button class="btn btn-p" onclick="App.saveSite()">儲存</button></div>`;
     this.openModal();
