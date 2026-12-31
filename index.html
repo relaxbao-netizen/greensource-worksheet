@@ -579,10 +579,11 @@ const App = {
     const cnt=document.getElementById('siteCount'); if(cnt){ const exp=list.filter(s=>this.isExpired(s.contract)).length; cnt.textContent=`共 ${list.length} 個案場（啟用 ${list.filter(s=>s.active && !this.isExpired(s.contract)).length}${exp?`、已到期 ${exp}`:''}）`; }
     const el=document.getElementById('siteList'); if(!el) return;
     if(!list.length){ el.innerHTML='<div class="empty">尚無案場資料</div>'; return; }
-    el.innerHTML=`<div class="twrap"><table class="t">
-      <thead><tr><th>區域</th><th>客戶</th><th>案場</th><th style="text-align:right">容量(kW)</th><th>主負責人</th><th>合約起日</th><th>到期日</th><th>狀態</th>${admin?'<th>操作</th>':''}</tr></thead>
-      <tbody>${list.map(s=>{const ci=this.contractInfo(s.contract);const exp=this.isExpired(s.contract);const st=this.siteStatus(s);return `<tr${admin?` class="clk" onclick="App.openSiteEdit('${s.id}')"`:''}>
-        <td>${this.esc(s.region||'—')}</td>
+    // 依區域分組（北部、南部，其餘在後）
+    const groups={}; list.forEach(s=>{ const r=s.region||'其他'; (groups[r]=groups[r]||[]).push(s); });
+    const regions=[...['北部','南部'].filter(r=>groups[r]), ...Object.keys(groups).filter(r=>!['北部','南部'].includes(r))];
+    const COLS=7;
+    const rowHtml=s=>{const ci=this.contractInfo(s.contract);const exp=this.isExpired(s.contract);const st=this.siteStatus(s);return `<tr${admin?` class="clk" onclick="App.openSiteEdit('${s.id}')"`:''}>
         <td>${this.esc(s.customer||'—')}</td>
         <td style="font-weight:600">${this.esc(s.name)}</td>
         <td style="text-align:right">${(s.capacity||s.capacity===0)?s.capacity:'—'}</td>
@@ -590,8 +591,11 @@ const App = {
         <td style="white-space:nowrap">${ci.start?this.fmtCDate(ci.start):'—'}</td>
         <td style="white-space:nowrap">${ci.open?'<span style="color:#999">無期限</span>':(ci.end?`<span${exp?' style="color:var(--red);font-weight:700"':''}>${this.fmtCDate(ci.end)}${exp?'（已到期）':''}</span>`:'—')}</td>
         <td><span class="badge ${st.cls}">${st.label}</span></td>
-        ${admin?`<td onclick="event.stopPropagation()"><button class="btn btn-s btn-sm" onclick="App.toggleSite('${s.id}')">${s.active?'停用':'啟用'}</button></td>`:''}
-      </tr>`;}).join('')}</tbody></table></div>
+      </tr>`;};
+    const body=regions.map(r=>`<tr class="grp"><td colspan="${COLS}" style="background:var(--g-l);color:var(--g);font-weight:700;letter-spacing:1px;padding:7px 13px">${this.esc(r)}（${groups[r].length}）</td></tr>`+groups[r].map(rowHtml).join('')).join('');
+    el.innerHTML=`<div class="twrap"><table class="t">
+      <thead><tr><th>客戶</th><th>案場</th><th style="text-align:right">容量(kW)</th><th>主負責人</th><th>合約起日</th><th>到期日</th><th>狀態</th></tr></thead>
+      <tbody>${body}</tbody></table></div>
       ${admin?'':'<div class="hint" style="margin-top:12px">僅管理員可新增或編輯案場（請以公司帳號登入）。</div>'}`;
   },
   openSiteEdit(id){
