@@ -76,12 +76,14 @@ a{color:inherit;}
 .sg-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--card);box-shadow:var(--sh);}
 .sg{display:grid;min-width:960px;}
 .sg-c{border-right:1px solid var(--line2);border-bottom:1px solid var(--line2);padding:8px;min-height:64px;}
-.sg-h{background:var(--g-l);font-weight:700;font-size:13px;text-align:center;color:var(--g-d);position:sticky;top:0;display:flex;align-items:center;justify-content:center;min-height:44px;}
-.sg-h.we{color:var(--red);} .sg-h.today{background:var(--g);color:#fff;}
+.sg-h{background:var(--g-l);font-weight:700;font-size:13px;text-align:center;color:var(--g-d);position:sticky;top:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:44px;}
+.sg-h.we{color:var(--red);} .sg-h.hol{color:var(--red);} .sg-h.today{background:var(--g);color:#fff;} .sg-h.today.hol{color:#fff;}
+.hol-tag{font-size:10px;font-weight:700;color:var(--red);line-height:1.1;}
+.sg-h.today .hol-tag{color:#fff;}
 .sg-name{background:var(--g-l);font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;color:var(--t1);position:sticky;left:0;z-index:2;}
 .sg-corner{position:sticky;left:0;top:0;z-index:3;}
 .sg-slot{background:var(--card);position:relative;display:flex;flex-direction:column;gap:5px;}
-.sg-slot.we{background:var(--g-l);} .sg-slot.today{background:var(--g-l2);}
+.sg-slot.we{background:var(--g-l);} .sg-slot.hol{background:var(--red-l);} .sg-slot.today{background:var(--g-l2);}
 .wo{border-radius:6px;padding:5px 7px;font-size:12px;cursor:pointer;border-left:3px solid var(--blue);background:var(--g-l);transition:.12s;}
 .wo:hover{filter:brightness(.97);}
 .wo.done{border-left-color:var(--green);background:var(--green-l);}
@@ -334,6 +336,28 @@ const sb = (window.supabase && SUPABASE_URL)
 const TECHS = ['許白龍','葉祐君','楊宗衛','李汎鎧','鍾璧堯','張哲弦'];
 // 技師英文名（工單編號前綴用；去空白）
 const NAME_EN = {'許白龍':'Pailung','葉祐君':'Mike','楊宗衛':'EricY','李汎鎧':'Danny','鍾璧堯':'Leon','張哲弦':'Ethan'};
+// 國定假日（放假日）：比照行政院人事行政總處「政府行政機關辦公日曆表」
+// 2026(民國115年)、2027(民國116年) 皆無補班日；資料為人工維護，跨年度請更新
+const HOLIDAYS = {
+  // ── 2026 ──
+  '2026-01-01':'元旦',
+  '2026-02-16':'除夕','2026-02-17':'春節','2026-02-18':'春節','2026-02-19':'春節','2026-02-20':'春節',
+  '2026-02-27':'和平紀念日','2026-02-28':'和平紀念日',
+  '2026-04-03':'兒童節','2026-04-04':'兒童節','2026-04-05':'清明節','2026-04-06':'清明節',
+  '2026-05-01':'勞動節','2026-06-19':'端午節',
+  '2026-09-25':'中秋節','2026-09-28':'教師節',
+  '2026-10-09':'國慶日','2026-10-10':'國慶日','2026-10-25':'光復節','2026-10-26':'光復節',
+  '2026-12-25':'行憲紀念日',
+  // ── 2027 ──
+  '2027-01-01':'元旦',
+  '2027-02-04':'春節','2027-02-05':'除夕','2027-02-06':'春節','2027-02-07':'春節','2027-02-08':'春節','2027-02-09':'春節','2027-02-10':'春節',
+  '2027-02-28':'和平紀念日','2027-03-01':'和平紀念日',
+  '2027-04-04':'兒童節','2027-04-05':'清明節','2027-04-06':'清明節',
+  '2027-04-30':'勞動節','2027-05-01':'勞動節','2027-06-09':'端午節',
+  '2027-09-15':'中秋節','2027-09-28':'教師節',
+  '2027-10-10':'國慶日','2027-10-11':'國慶日','2027-10-25':'光復節',
+  '2027-12-24':'行憲紀念日','2027-12-25':'行憲紀念日','2027-12-31':'元旦'
+};
 // 真實案場 + 非案場排班項目
 const SITES = [
   '東培龍潭','大量科技','觀音二廠','湖口廠','板橋果菜市場','花蓮-聖若瑟','花蓮-保祿',
@@ -534,11 +558,11 @@ const App = {
     document.getElementById('weekLbl').textContent=`${days[0].getFullYear()} 年 ${days[0].getMonth()+1}/${days[0].getDate()} － ${days[6].getMonth()+1}/${days[6].getDate()}`;
     grid.style.gridTemplateColumns=`110px repeat(7,minmax(122px,1fr))`;
     let h=`<div class="sg-c sg-h sg-name sg-corner">維運人員</div>`;
-    days.forEach(d=>{ const we=d.getDay()===0||d.getDay()===6, td=this.iso(d)===todayIso; h+=`<div class="sg-c sg-h${we?' we':''}${td?' today':''}">${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</div>`; });
+    days.forEach(d=>{ const di=this.iso(d), we=d.getDay()===0||d.getDay()===6, td=di===todayIso, hol=(typeof HOLIDAYS!=='undefined'&&HOLIDAYS[di])||''; h+=`<div class="sg-c sg-h${we?' we':''}${hol?' hol':''}${td?' today':''}"><div>${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</div>${hol?`<div class="hol-tag">${hol}</div>`:''}</div>`; });
     TECHS.forEach(t=>{
       h+=`<div class="sg-c sg-name">${t}</div>`;
       days.forEach(d=>{
-        const di=this.iso(d), we=d.getDay()===0||d.getDay()===6, td=di===todayIso;
+        const di=this.iso(d), we=d.getDay()===0||d.getDay()===6, td=di===todayIso, hol=(typeof HOLIDAYS!=='undefined'&&HOLIDAYS[di])||'';
         const items=this.state.wos.filter(w=>w.work_date===di && w.person===t && this.matchQ(w));
         const cards=items.map(w=>{ const leave=w.site==='休假'; return `<div class="wo ${leave?'leave':this.statusCls(w.status)}" onclick="App.openView('${w.id}')">
             <div class="s">${this.esc(w.site||w.title||'工單')}</div>
@@ -546,7 +570,7 @@ const App = {
             ${leave?'':`<div class="st">${this.statusIcon(w.status)} ${this.statusLabel(w.status)}</div>`}
           </div>`; }).join('');
         const addBtn=this.canAddFor(t)?`<div class="sg-add" onclick="App.openAdd('${di}','${t}')">＋</div>`:'';
-        h+=`<div class="sg-c sg-slot${we?' we':''}${td?' today':''}">${cards}${addBtn}</div>`;
+        h+=`<div class="sg-c sg-slot${we?' we':''}${hol?' hol':''}${td?' today':''}">${cards}${addBtn}</div>`;
       });
     });
     grid.innerHTML=h;
