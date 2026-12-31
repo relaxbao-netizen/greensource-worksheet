@@ -561,7 +561,7 @@ const App = {
     const wrap=document.getElementById('ordList');
     if(!list.length){ wrap.innerHTML='<div class="empty">沒有符合條件的工單</div>'; return; }
     wrap.innerHTML=`<div class="twrap"><table class="t">
-      <thead><tr><th>工單編號</th><th>日期</th><th>維運人員</th><th>案場</th><th>工單名稱</th><th>類型</th><th>狀態</th><th>執行備註</th></tr></thead>
+      <thead><tr><th>工單編號</th><th>日期</th><th>維運人員</th><th>案場</th><th>工作內容</th><th>類型</th><th>狀態</th><th>執行備註</th></tr></thead>
       <tbody>${list.map(w=>`<tr class="clk" onclick="App.openView('${w.id}')">
         <td style="font-family:monospace;font-size:11px;color:var(--t3)">${this.esc(w.order_no||'')}</td>
         <td style="white-space:nowrap">${w.work_date||'—'}</td>
@@ -740,9 +740,8 @@ const App = {
         <div class="fg"><label>工作日期</label><input type="date" id="f-date" value="${d}"></div>
       </div>
       <div class="fg"><label>案場 / 地點</label><select id="f-site"><option value="">— 請選擇 —</option>${this.siteOptions('')}</select></div>
-      <div class="fg"><label>工單名稱</label><input id="f-title" placeholder="例：更換推桿、模組清洗、半年檢…"></div>
-      <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions('')}</select></div>
-      <div class="fg"><label>工作內容</label><textarea id="f-content" rows="1" placeholder="詳細工作事項（可留空）"></textarea></div>`;
+      <div class="fg"><label>工作內容</label><input id="f-title" placeholder="例：更換推桿、模組清洗、半年檢…"></div>
+      <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions('')}</select></div>`;
     document.getElementById('mFoot').innerHTML=`<span></span><div style="display:flex;gap:8px"><button class="btn btn-s" onclick="App.closeModal()">取消</button><button class="btn btn-p" onclick="App.createWo()">建立工單</button></div>`;
     this.openModal();
   },
@@ -753,9 +752,9 @@ const App = {
     const site=document.getElementById('f-site').value.trim();
     const title=document.getElementById('f-title').value.trim();
     const type=document.getElementById('f-type').value;
-    const content=document.getElementById('f-content').value.trim();
+    const content='';
     if(!work_date){ this.toast('請選擇工作日期'); return; }
-    if(!site && !title){ this.toast('請至少填寫案場或工單名稱'); return; }
+    if(!site && !title){ this.toast('請至少填寫案場或工作內容'); return; }
     const now=this.nowIso();
     const wo={ id:this.uid(), order_no:this.orderNo(work_date), person, site, title, content, work_date, type,
       status:'pending', result:'', created_by:this.state.me||'', created_at:now, updated_at:now };
@@ -777,9 +776,8 @@ const App = {
           <div class="fg"><label>工作日期</label><input type="date" id="f-date" value="${w.work_date||''}"></div>
         </div>
         <div class="fg"><label>案場 / 地點</label><select id="f-site"><option value="">—</option>${this.siteOptions(w.site)}</select></div>
-        <div class="fg"><label>工單名稱</label><input id="f-title" value="${this.esc(w.title)}"></div>
+        <div class="fg"><label>工作內容</label><input id="f-title" value="${this.esc(w.title)}"></div>
         <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions(w.type)}</select></div>
-        <div class="fg"><label>工作內容</label><textarea id="f-content" rows="1">${this.esc(w.content)}</textarea></div>
         <div class="fg"><label>工單狀態</label>
           <div class="stbtns">
             <button type="button" class="stbtn pending ${(w.status||'pending')==='pending'?'on':''}" id="sb-pending" onclick="App.pickStatus('pending')">● 待執行</button>
@@ -795,7 +793,7 @@ const App = {
       this._pickStatus=w.status||'pending';
     } else {
       const _pw=this.parseWo(w);
-      const rows=[['工單編號',w.order_no],['維運人員',w.person],['工作日期',w.work_date],['案場',w.site],['工單名稱',w.title],['工作類型',w.type],['工作內容',w.content||'—'],['狀態',this.statusLabel(w.status)],['執行備註',_pw.note||'—'],...(_pw.rawH!=null?[['工時',this.hoursText(w)]]:[]),['最後更新',this.fmtTime(w.updated_at||w.created_at)]];
+      const rows=[['工單編號',w.order_no],['維運人員',w.person],['工作日期',w.work_date],['案場',w.site],['工作內容',w.title||'—'],['工作類型',w.type],['狀態',this.statusLabel(w.status)],['執行備註',_pw.note||'—'],...(_pw.rawH!=null?[['工時',this.hoursText(w)]]:[]),['最後更新',this.fmtTime(w.updated_at||w.created_at)]];
       document.getElementById('mBody').innerHTML=rows.map(([k,v])=>`<div class="inforow"><span class="k">${k}</span><span class="v">${this.esc(v||'—')}</span></div>`).join('')
         +`<div class="hint" style="margin-top:12px">只有本人、建立者或管理者可編輯此工單。右上角切換「管理者」或把「我是」設為此技師即可編輯。</div>`
         + this.historyHtml(id);
@@ -813,7 +811,6 @@ const App = {
       site:document.getElementById('f-site').value.trim(),
       title:document.getElementById('f-title').value.trim(),
       type:document.getElementById('f-type').value,
-      content:document.getElementById('f-content').value.trim(),
       status:this._pickStatus||'pending',
       result:this.combineResult(w,document.getElementById('f-result').value),
       updated_at:this.nowIso() };
@@ -1021,7 +1018,7 @@ const App = {
       <div class="sect">👷 人員工作統計</div>
       <div class="twrap"><table class="t"><thead><tr><th>維運人員</th><th style="text-align:right">工單總數</th><th style="text-align:right">已執行</th><th style="text-align:right">待執行</th><th style="text-align:right">未完成</th><th style="width:200px">完成率</th></tr></thead><tbody>${techRows}</tbody></table></div>
       <div class="sect">📋 工單明細</div>
-      <div class="twrap" style="overflow-x:auto"><table class="t" style="min-width:820px"><thead><tr><th>日期</th><th>維運人員</th><th>案場</th><th>工單名稱</th><th>類型</th><th>狀態</th><th>執行備註</th></tr></thead><tbody>${detail}</tbody></table></div>`;
+      <div class="twrap" style="overflow-x:auto"><table class="t" style="min-width:820px"><thead><tr><th>日期</th><th>維運人員</th><th>案場</th><th>工作內容</th><th>類型</th><th>狀態</th><th>執行備註</th></tr></thead><tbody>${detail}</tbody></table></div>`;
   },
 
   exportExcel(){
@@ -1035,7 +1032,7 @@ const App = {
       ['整體統計'],['工單總數',total],['待執行',pending],['已執行',done],['未完成',incomplete],['完成率',rate+'%'],[],
       ['各技師統計'],['維運人員','工單總數','已執行','待執行','未完成','完成率'],
       ...Object.entries(byT).sort((a,b)=>b[1].total-a[1].total).map(([p,s])=>[p,s.total,s.done,s.pending,s.incomplete,(s.total?Math.round(s.done/s.total*100):0)+'%'])];
-    const det=[['工單編號','日期','維運人員','案場 / 專案','工單名稱','工作類型','狀態','執行備註 / 結果'],
+    const det=[['工單編號','日期','維運人員','案場 / 專案','工作內容','工作類型','狀態','執行備註 / 結果'],
       ...list.map(w=>[w.order_no||'',w.work_date||'',w.person||'（未指定）',w.site||'',w.title||'',w.type||'',this.statusLabel(w.status),w.result||w.content||''])];
     const wb=XLSX.utils.book_new();
     const w1=XLSX.utils.aoa_to_sheet(sum); w1['!cols']=[{wch:14},{wch:14},{wch:10},{wch:10},{wch:10},{wch:12},{wch:8},{wch:10}];
