@@ -606,9 +606,13 @@ const App = {
     if(!s){ return; }
     document.getElementById('mTitle').textContent=id?'編輯案場':'新增案場';
     const ownerOpts=`<option value="">—</option>`+TECHS.map(t=>`<option value="${t}"${t===s.owner?' selected':''}>${t}</option>`).join('');
+    const curReg=s.region||'';
+    const regSel=`<select id="s-region"><option value="">—</option>${['北部','南部'].map(r=>`<option value="${r}"${r===curReg?' selected':''}>${r}</option>`).join('')}${(curReg&&!['北部','南部'].includes(curReg))?`<option value="${this.esc(curReg)}" selected>${this.esc(curReg)}</option>`:''}</select>`;
+    const ci=this.contractInfo(s.contract);
+    const toDi=d=>d?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:'';
     document.getElementById('mBody').innerHTML=`
       <div class="frow">
-        <div class="fg"><label>區域</label><input id="s-region" value="${this.esc(s.region)}" placeholder="北部 / 南部"></div>
+        <div class="fg"><label>區域</label>${regSel}</div>
         <div class="fg"><label>客戶</label><input id="s-customer" value="${this.esc(s.customer)}"></div>
       </div>
       <div class="fg"><label>案場名稱</label><input id="s-name" value="${this.esc(s.name)}" placeholder="必填"></div>
@@ -616,7 +620,11 @@ const App = {
         <div class="fg"><label>容量（kW）</label><input id="s-capacity" type="number" min="0" step="any" value="${(s.capacity||s.capacity===0)?s.capacity:''}"></div>
         <div class="fg"><label>主負責人</label><select id="s-owner">${ownerOpts}</select></div>
       </div>
-      <div class="fg"><label>合約期間</label><input id="s-contract" value="${this.esc(s.contract||'')}" placeholder="起日~年數（如 2024/4/1~5年）或 ~到期日"><div class="hint" style="margin-top:4px">格式：<b>起日~年數</b>（2024/4/1~5年）、<b>起日~</b>（無期限）或 <b>~到期日</b>。到期後狀態會自動變「已到期」並退出工單下拉。</div></div>
+      <div class="frow">
+        <div class="fg"><label>合約起日</label><input type="date" id="s-cstart" value="${toDi(ci.start)}"></div>
+        <div class="fg"><label>到期日</label><input type="date" id="s-cend" value="${toDi(ci.end)}"></div>
+      </div>
+      <div class="hint" style="margin:-8px 0 2px">起日留白＝只記到期日；到期日留白＝無期限。到期後狀態自動變「已到期」並退出工單下拉。</div>
       <div class="fg"><label>狀態</label><label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;font-weight:400"><input type="checkbox" id="s-active" ${s.active?'checked':''}> 啟用（取消勾選＝停用，將不出現在工單下拉）</label></div>`;
     document.getElementById('mFoot').innerHTML=`${id?`<button class="btn btn-red" onclick="App.deleteSite()">刪除</button>`:'<span></span>'}<div style="display:flex;gap:8px"><button class="btn btn-s" onclick="App.closeModal()">取消</button><button class="btn btn-p" onclick="App.saveSite()">儲存</button></div>`;
     this.openModal();
@@ -625,6 +633,9 @@ const App = {
     const name=document.getElementById('s-name').value.trim();
     if(!name){ this.toast('請輸入案場名稱'); return; }
     const capRaw=document.getElementById('s-capacity').value.trim();
+    const cs=document.getElementById('s-cstart').value, ce=document.getElementById('s-cend').value;
+    const fd=v=>{ const [y,m,d]=v.split('-'); return `${+y}/${+m}/${+d}`; };
+    const contract = (cs&&ce) ? `${fd(cs)}~${fd(ce)}` : cs ? `${fd(cs)}~` : ce ? `~${fd(ce)}` : '';
     const cur=this.state.siteEditId?this.state.sites.find(x=>x.id===this.state.siteEditId):null;
     const rec={
       id:this.state.siteEditId||('site-'+this.uid()),
@@ -632,7 +643,7 @@ const App = {
       customer:document.getElementById('s-customer').value.trim(),
       capacity: capRaw===''?null:(+capRaw),
       owner:document.getElementById('s-owner').value,
-      contract:document.getElementById('s-contract').value.trim(),
+      contract,
       active:document.getElementById('s-active').checked,
       sort: cur?cur.sort : (this.state.sites.length?Math.max(...this.state.sites.map(s=>s.sort||0))+1:0)
     };
