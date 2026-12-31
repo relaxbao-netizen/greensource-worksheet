@@ -96,10 +96,14 @@ create table if not exists public.ws_sites (
   customer   text,                   -- 客戶
   capacity   numeric,                -- 容量（kW）
   owner      text,                   -- 主負責人
+  contract   text,                   -- 合約期間（來自各案收款明細）
   active     boolean default true,   -- 是否啟用（false＝停用，不出現在工單下拉）
   sort       int default 0,          -- 排序
   created_at timestamptz default now()
 );
+
+-- 既有資料表補欄（第一版沒有 contract 欄時）
+alter table public.ws_sites add column if not exists contract text;
 
 alter table public.ws_sites enable row level security;
 
