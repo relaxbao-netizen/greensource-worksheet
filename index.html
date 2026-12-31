@@ -610,6 +610,7 @@ const App = {
     const regSel=`<select id="s-region"><option value="">—</option>${['北部','南部'].map(r=>`<option value="${r}"${r===curReg?' selected':''}>${r}</option>`).join('')}${(curReg&&!['北部','南部'].includes(curReg))?`<option value="${this.esc(curReg)}" selected>${this.esc(curReg)}</option>`:''}</select>`;
     const ci=this.contractInfo(s.contract);
     const toDi=d=>d?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:'';
+    const ym=(s.contract||'').match(/(\d+)\s*年/); const years=ym?ym[1]:'';
     document.getElementById('mBody').innerHTML=`
       <div class="frow">
         <div class="fg"><label>區域</label>${regSel}</div>
@@ -622,10 +623,9 @@ const App = {
       </div>
       <div class="frow">
         <div class="fg"><label>合約起日</label><input type="date" id="s-cstart" value="${toDi(ci.start)}"></div>
-        <div class="fg"><label>到期日</label><input type="date" id="s-cend" value="${toDi(ci.end)}"></div>
+        <div class="fg"><label>合約年數</label><input type="number" id="s-years" min="0" step="1" value="${years}" placeholder="如 5"></div>
       </div>
-      <div class="hint" style="margin:-8px 0 2px">起日留白＝只記到期日；到期日留白＝無期限。到期後狀態自動變「已到期」並退出工單下拉。</div>
-      <div class="fg"><label>狀態</label><label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;font-weight:400"><input type="checkbox" id="s-active" ${s.active?'checked':''}> 啟用（取消勾選＝停用，將不出現在工單下拉）</label></div>`;
+      <div class="hint" style="margin:-8px 0 2px">合約年數留白＝無期限；到期日會依「起日＋年數」自動計算。到期後狀態自動變「已到期」並退出工單下拉。</div>`;
     document.getElementById('mFoot').innerHTML=`${id?`<button class="btn btn-red" onclick="App.deleteSite()">刪除</button>`:'<span></span>'}<div style="display:flex;gap:8px"><button class="btn btn-s" onclick="App.closeModal()">取消</button><button class="btn btn-p" onclick="App.saveSite()">儲存</button></div>`;
     this.openModal();
   },
@@ -633,10 +633,10 @@ const App = {
     const name=document.getElementById('s-name').value.trim();
     if(!name){ this.toast('請輸入案場名稱'); return; }
     const capRaw=document.getElementById('s-capacity').value.trim();
-    const cs=document.getElementById('s-cstart').value, ce=document.getElementById('s-cend').value;
-    const fd=v=>{ const [y,m,d]=v.split('-'); return `${+y}/${+m}/${+d}`; };
-    const contract = (cs&&ce) ? `${fd(cs)}~${fd(ce)}` : cs ? `${fd(cs)}~` : ce ? `~${fd(ce)}` : '';
     const cur=this.state.siteEditId?this.state.sites.find(x=>x.id===this.state.siteEditId):null;
+    const cs=document.getElementById('s-cstart').value, yrs=(document.getElementById('s-years').value||'').trim();
+    const fd=v=>{ const [y,m,d]=v.split('-'); return `${+y}/${+m}/${+d}`; };
+    const contract = (cs&&yrs) ? `${fd(cs)}~${+yrs}年` : cs ? `${fd(cs)}~` : (cur?(cur.contract||''):'');
     const rec={
       id:this.state.siteEditId||('site-'+this.uid()),
       name, region:document.getElementById('s-region').value.trim(),
@@ -644,7 +644,7 @@ const App = {
       capacity: capRaw===''?null:(+capRaw),
       owner:document.getElementById('s-owner').value,
       contract,
-      active:document.getElementById('s-active').checked,
+      active: cur?(cur.active!==false):true,
       sort: cur?cur.sort : (this.state.sites.length?Math.max(...this.state.sites.map(s=>s.sort||0))+1:0)
     };
     const arr=this.state.sites; const i=arr.findIndex(x=>x.id===rec.id);
