@@ -786,14 +786,15 @@ const App = {
             <button type="button" class="stbtn done ${w.status==='done'?'on':''}" id="sb-done" onclick="App.pickStatus('done')">✓ 已執行</button>
           </div>
         </div>
-        <div class="fg"><label>執行備註 / 結果</label><textarea id="f-result" rows="1" placeholder="完成時填寫執行結果或相關說明">${this.esc(w.result)}</textarea></div>
-        ${this.dayShare(w)>1?`<div class="hint" style="margin-top:-4px">📌 當日共 ${this.dayShare(w)} 筆行程，工時分攤後：${this.fmtH(this.woHours(w)/this.dayShare(w))} 小時（統計以此計算；備註內為原始工時）</div>`:''}
+        ${this.parseWo(w).rawH!=null?`<div class="fg"><label>工時</label><input value="${this.esc(this.hoursText(w))}" readonly style="background:var(--g-l);cursor:not-allowed">${this.dayShare(w)>1?`<div class="hint" style="margin-top:4px">原始 ${this.fmtH(this.parseWo(w).rawH)} 小時 ÷ 當日 ${this.dayShare(w)} 筆</div>`:''}</div>`:''}
+        <div class="fg"><label>執行備註 / 結果</label><textarea id="f-result" rows="1" placeholder="完成時填寫執行結果或相關說明">${this.esc(this.parseWo(w).note)}</textarea></div>
         <div class="inforow"><span class="k">最後更新</span><span class="v">${this.fmtTime(w.updated_at||w.created_at)}</span></div>`;
       document.getElementById('mBody').insertAdjacentHTML('beforeend', this.historyHtml(id));
       document.getElementById('mFoot').innerHTML=`<button class="btn btn-red" onclick="App.deleteWo()">刪除</button><div style="display:flex;gap:8px"><button class="btn btn-s" onclick="App.closeModal()">取消</button><button class="btn btn-p" onclick="App.saveEdit()">儲存</button></div>`;
       this._pickStatus=w.status||'pending';
     } else {
-      const rows=[['工單編號',w.order_no],['維運人員',w.person],['工作日期',w.work_date],['案場',w.site],['工單名稱',w.title],['工作類型',w.type],['工作內容',w.content||'—'],['狀態',this.statusLabel(w.status)],['執行備註',this.resultDisplay(w)||'—'],['最後更新',this.fmtTime(w.updated_at||w.created_at)]];
+      const _pw=this.parseWo(w);
+      const rows=[['工單編號',w.order_no],['維運人員',w.person],['工作日期',w.work_date],['案場',w.site],['工單名稱',w.title],['工作類型',w.type],['工作內容',w.content||'—'],['狀態',this.statusLabel(w.status)],['執行備註',_pw.note||'—'],...(_pw.rawH!=null?[['工時',this.hoursText(w)]]:[]),['最後更新',this.fmtTime(w.updated_at||w.created_at)]];
       document.getElementById('mBody').innerHTML=rows.map(([k,v])=>`<div class="inforow"><span class="k">${k}</span><span class="v">${this.esc(v||'—')}</span></div>`).join('')
         +`<div class="hint" style="margin-top:12px">只有本人、建立者或管理者可編輯此工單。右上角切換「管理者」或把「我是」設為此技師即可編輯。</div>`
         + this.historyHtml(id);
@@ -813,7 +814,7 @@ const App = {
       type:document.getElementById('f-type').value,
       content:document.getElementById('f-content').value.trim(),
       status:this._pickStatus||'pending',
-      result:document.getElementById('f-result').value.trim(),
+      result:this.combineResult(w,document.getElementById('f-result').value),
       updated_at:this.nowIso() };
     this.save(upd,false);
     if((upd.status||'pending')!==oldStatus) this.addLog(upd,'status',oldStatus,upd.status||'pending',upd.result||'');
@@ -904,7 +905,9 @@ const App = {
   normSiteName(s){ s=(s||'').trim(); return (typeof SITE_ALIAS!=='undefined' && SITE_ALIAS[s])||s||'—'; },
   dayShare(w){ if(!w||!w.person||!w.work_date) return 1; return Math.max(1, this.state.wos.filter(x=>x.person===w.person && x.work_date===w.work_date).length); },
   fmtH(h){ const r=Math.round(h*100)/100; return r===Math.round(r)?String(Math.round(r)):String(r); },
-  resultDisplay(w){ let r=String(w.result||''); const n=this.dayShare(w); if(n>1){ r=r.replace(/(工時\(含車程\)：\s*)(\d+(?:\.\d+)?)(\s*小時)/, (m,a,h,b)=>a+this.fmtH(parseFloat(h)/n)+b+`（當日${n}筆分攤）`); } return r; },
+  parseWo(w){ const r=String(w.result||''); const m=r.match(/工時\(含車程\)：\s*(\d+(?:\.\d+)?)\s*小時/); const rawH=m?parseFloat(m[1]):null; let note=r; if(m){ note=r.slice(0,m.index)+r.slice(m.index+m[0].length); } note=note.replace(/^[\s\u3000]+|[\s\u3000]+$/g,''); return {note, rawH}; },
+  hoursText(w){ const {rawH}=this.parseWo(w); if(rawH==null) return ''; const n=this.dayShare(w); return `工時(含車程)：${this.fmtH(rawH/n)} 小時`+(n>1?`（當日${n}筆分攤）`:''); },
+  combineResult(w, note){ const {rawH}=this.parseWo(w); note=(note||'').trim(); return rawH!=null ? (note?note+'　':'')+`工時(含車程)：${this.fmtH(rawH)} 小時` : note; },
   dashQuick(which){ const t=new Date(); let s,e;
     if(which==='all'){ document.getElementById('df-start').value=''; document.getElementById('df-end').value=''; this.renderDash(); return; }
     if(which==='thisYear'){ s=new Date(t.getFullYear(),0,1); e=new Date(t.getFullYear(),11,31); }
