@@ -579,8 +579,8 @@ const App = {
     const names=this.activeSiteNames();
     let html='';
     if(cur && !names.includes(cur) && !NON_SITE.includes(cur)) html+=`<optgroup label="目前"><option value="${this.esc(cur)}" selected>${this.esc(cur)}</option></optgroup>`;
-    html+=`<optgroup label="案場">${names.map(s=>`<option value="${this.esc(s)}"${s===cur?' selected':''}>${this.esc(s)}</option>`).join('')}</optgroup>`;
     html+=`<optgroup label="其他">${NON_SITE.map(s=>`<option value="${this.esc(s)}"${s===cur?' selected':''}>${this.esc(s)}</option>`).join('')}</optgroup>`;
+    html+=`<optgroup label="案場">${names.map(s=>`<option value="${this.esc(s)}"${s===cur?' selected':''}>${this.esc(s)}</option>`).join('')}</optgroup>`;
     return html;
   },
 
