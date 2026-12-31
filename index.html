@@ -582,7 +582,6 @@ const App = {
     // 依區域分組（北部、南部，其餘在後）
     const groups={}; list.forEach(s=>{ const r=s.region||'其他'; (groups[r]=groups[r]||[]).push(s); });
     const regions=[...['北部','南部'].filter(r=>groups[r]), ...Object.keys(groups).filter(r=>!['北部','南部'].includes(r))];
-    const COLS=7;
     const rowHtml=s=>{const ci=this.contractInfo(s.contract);const exp=this.isExpired(s.contract);const st=this.siteStatus(s);return `<tr${admin?` class="clk" onclick="App.openSiteEdit('${s.id}')"`:''}>
         <td>${this.esc(s.customer||'—')}</td>
         <td style="font-weight:600">${this.esc(s.name)}</td>
@@ -592,10 +591,12 @@ const App = {
         <td style="white-space:nowrap">${ci.open?'<span style="color:#999">無期限</span>':(ci.end?`<span${exp?' style="color:var(--red);font-weight:700"':''}>${this.fmtCDate(ci.end)}${exp?'（已到期）':''}</span>`:'—')}</td>
         <td><span class="badge ${st.cls}">${st.label}</span></td>
       </tr>`;};
-    const body=regions.map(r=>`<tr class="grp"><td colspan="${COLS}" style="background:var(--g-l);color:var(--g);font-weight:700;letter-spacing:1px;padding:7px 13px">${this.esc(r)}（${groups[r].length}）</td></tr>`+groups[r].map(rowHtml).join('')).join('');
-    el.innerHTML=`<div class="twrap"><table class="t">
-      <thead><tr><th>客戶</th><th>案場</th><th style="text-align:right">容量(kW)</th><th>主負責人</th><th>合約起日</th><th>到期日</th><th>狀態</th></tr></thead>
-      <tbody>${body}</tbody></table></div>
+    const thead=`<thead><tr><th>客戶</th><th>案場</th><th style="text-align:right">容量(kW)</th><th>主負責人</th><th>合約起日</th><th>到期日</th><th>狀態</th></tr></thead>`;
+    const cols=regions.map(r=>`<div style="flex:1 1 440px;min-width:0">
+        <div style="font-weight:700;color:var(--g);letter-spacing:1px;margin:0 0 8px 2px;font-size:14px">${this.esc(r)}（${groups[r].length}）</div>
+        <div class="twrap" style="overflow-x:auto"><table class="t">${thead}<tbody>${groups[r].map(rowHtml).join('')}</tbody></table></div>
+      </div>`).join('');
+    el.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">${cols}</div>
       ${admin?'':'<div class="hint" style="margin-top:12px">僅管理員可新增或編輯案場（請以公司帳號登入）。</div>'}`;
   },
   openSiteEdit(id){
