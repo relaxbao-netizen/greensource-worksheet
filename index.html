@@ -92,6 +92,7 @@ a{color:inherit;}
 .wo.leave{border-left-color:#9aa6a0;background:#eef1ef;color:var(--t2);}
 .wo .s{font-weight:700;color:var(--t1);line-height:1.25;}
 .wo .n{color:var(--t2);font-size:11px;margin-top:1px;}
+.wo .n-item{color:var(--t2);font-size:11px;margin-top:3px;padding:2px 6px;border:1px solid rgba(0,0,0,.12);border-radius:4px;background:rgba(255,255,255,.55);}
 .wo .st{font-size:10px;font-weight:700;margin-top:2px;display:inline-block;}
 .wo.done .st{color:var(--green);} .wo.pending .st{color:var(--amber);} .wo.incomplete .st{color:var(--red);}
 .sg-add{align-self:stretch;border:1px dashed var(--line);border-radius:6px;color:var(--t3);font-size:14px;display:flex;align-items:center;justify-content:center;text-align:center;padding:3px;margin-top:auto;}
@@ -564,9 +565,14 @@ const App = {
       days.forEach(d=>{
         const di=this.iso(d), we=d.getDay()===0||d.getDay()===6, td=di===todayIso, hol=(typeof HOLIDAYS!=='undefined'&&HOLIDAYS[di])||'';
         const items=this.state.wos.filter(w=>w.work_date===di && w.person===t && this.matchQ(w));
-        const cards=items.map(w=>{ const leave=w.site==='休假'; return `<div class="wo ${leave?'leave':this.statusCls(w.status)}" onclick="App.openView('${w.id}')">
-            <div class="s">${this.esc(w.site||w.title||'工單')}</div>
-            ${w.title&&w.site?`<div class="n">${this.tLine(w.title)}</div>`:(w.content?`<div class="n">${this.tLine(w.content)}</div>`:'')}
+        const cards=items.map(w=>{ const leave=w.site==='休假';
+          const tItems=String(w.title||'').split('\n').map(s=>s.trim()).filter(Boolean);
+          const body = w.site
+            ? tItems.map(it=>`<div class="n-item">${this.esc(it)}</div>`).join('')
+            : (w.content?`<div class="n">${this.tLine(w.content)}</div>`:'');
+          return `<div class="wo ${leave?'leave':this.statusCls(w.status)}" onclick="App.openView('${w.id}')">
+            <div class="s">${this.esc(w.site||tItems.join('、')||'工單')}</div>
+            ${body}
             ${leave?'':`<div class="st">${this.statusIcon(w.status)} ${this.statusLabel(w.status)}</div>`}
           </div>`; }).join('');
         const addBtn=this.canAddFor(t)?`<div class="sg-add" onclick="App.openAdd('${di}','${t}')">＋</div>`:'';
