@@ -581,7 +581,7 @@ const App = {
   // ── Modal：新增 / 檢視編輯 ──
   siteOptions(cur){
     const names=this.activeSiteNames();
-    let html='';
+    let html='<option value="__custom__">➕ 臨時地點（自行輸入）</option>';
     if(cur && !names.includes(cur) && !NON_SITE.includes(cur)) html+=`<optgroup label="目前"><option value="${this.esc(cur)}" selected>${this.esc(cur)}</option></optgroup>`;
     html+=`<optgroup label="其他">${NON_SITE.map(s=>`<option value="${this.esc(s)}"${s===cur?' selected':''}>${this.esc(s)}</option>`).join('')}</optgroup>`;
     html+=`<optgroup label="案場">${names.map(s=>`<option value="${this.esc(s)}"${s===cur?' selected':''}>${this.esc(s)}</option>`).join('')}</optgroup>`;
@@ -740,6 +740,10 @@ const App = {
     return ''; },
   // 輸入工作內容時，類型若還空白就自動帶入建議值（使用者已選則不覆蓋）
   autoType(){ const ti=document.getElementById('f-title'), ty=document.getElementById('f-type'); if(!ti||!ty||ty.value) return; const s=this.suggestType(ti.value); if(s) ty.value=s; },
+  // 案場下拉選「臨時地點（自行輸入）」時顯示輸入框
+  onSiteChange(){ const sel=document.getElementById('f-site'), c=document.getElementById('f-site-custom'); if(!sel||!c) return; const on=sel.value==='__custom__'; c.style.display=on?'block':'none'; if(on) c.focus(); },
+  // 讀取案場值：臨時地點取自行輸入框
+  readSite(){ const sel=document.getElementById('f-site'); let s=(sel&&sel.value||'').trim(); if(s==='__custom__') s=((document.getElementById('f-site-custom')||{}).value||'').trim(); return s; },
 
   openAdd(date,person){
     const mine=this.me_();
@@ -755,7 +759,7 @@ const App = {
         <div class="fg"><label>維運人員</label>${personField}</div>
         <div class="fg"><label>工作日期</label><input type="date" id="f-date" value="${d}"></div>
       </div>
-      <div class="fg"><label>案場 / 地點</label><select id="f-site"><option value="">— 請選擇 —</option>${this.siteOptions('')}</select></div>
+      <div class="fg"><label>案場 / 地點</label><select id="f-site" onchange="App.onSiteChange()"><option value="">— 請選擇 —</option>${this.siteOptions('')}</select><input id="f-site-custom" placeholder="輸入臨時地點名稱" style="display:none;margin-top:6px"></div>
       <div class="fg"><label>工作內容</label><input id="f-title" placeholder="例：更換推桿、模組清洗、半年檢…" oninput="App.autoType()"></div>
       <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions('')}</select></div>`;
     document.getElementById('mFoot').innerHTML=`<span></span><div style="display:flex;gap:8px"><button class="btn btn-s" onclick="App.closeModal()">取消</button><button class="btn btn-p" onclick="App.createWo()">建立工單</button></div>`;
@@ -765,7 +769,7 @@ const App = {
     const person=document.getElementById('f-person').value;
     if(!this.canAddFor(person)){ this.toast('沒有權限新增此人的工單'); return; }
     const work_date=document.getElementById('f-date').value;
-    const site=document.getElementById('f-site').value.trim();
+    const site=this.readSite();
     const title=document.getElementById('f-title').value.trim();
     const type=document.getElementById('f-type').value || this.suggestType(title);
     const content='';
@@ -791,7 +795,7 @@ const App = {
           <div class="fg"><label>維運人員</label><select id="f-person">${this.techOptions(w.person)}</select></div>
           <div class="fg"><label>工作日期</label><input type="date" id="f-date" value="${w.work_date||''}"></div>
         </div>
-        <div class="fg"><label>案場 / 地點</label><select id="f-site"><option value="">—</option>${this.siteOptions(w.site)}</select></div>
+        <div class="fg"><label>案場 / 地點</label><select id="f-site" onchange="App.onSiteChange()"><option value="">—</option>${this.siteOptions(w.site)}</select><input id="f-site-custom" placeholder="輸入臨時地點名稱" style="display:none;margin-top:6px"></div>
         <div class="fg"><label>工作內容</label><input id="f-title" value="${this.esc(w.title)}" oninput="App.autoType()"></div>
         <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions(w.type||this.suggestType(w.title))}</select></div>
         <div class="fg"><label>工單狀態</label>
@@ -824,7 +828,7 @@ const App = {
     const upd={ ...w,
       person:document.getElementById('f-person').value,
       work_date:document.getElementById('f-date').value,
-      site:document.getElementById('f-site').value.trim(),
+      site:this.readSite(),
       title:document.getElementById('f-title').value.trim(),
       type:document.getElementById('f-type').value || this.suggestType(document.getElementById('f-title').value),
       status:this._pickStatus||'pending',
