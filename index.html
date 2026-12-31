@@ -136,6 +136,12 @@ a{color:inherit;}
 .fld label{font-size:11px;font-weight:700;color:var(--t2);}
 .fld input,.fld select{padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);}
 .fld.btns{flex-direction:row;align-items:center;gap:6px;flex-wrap:wrap;}
+/* 篩選列的按鈕高度對齊旁邊的欄位 */
+.filters .fld input,.filters .fld select{height:36px;box-sizing:border-box;}
+.filters .fld.btns .btn{height:36px;box-sizing:border-box;padding-top:0;padding-bottom:0;font-size:13px;}
+/* 週導覽：直接選日期跳轉 */
+.wknav input.wk-date{height:32px;box-sizing:border-box;border:1px solid var(--line);border-radius:7px;padding:0 8px;color:var(--t2);background:var(--card);font-size:13px;}
+.wknav input.wk-date:hover{border-color:var(--g);}
 /* table */
 .twrap{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--sh);}
 table.t{width:100%;border-collapse:collapse;}
@@ -224,7 +230,8 @@ body.modal-open{overflow:hidden;}
       <button onclick="App.weekShift(-1)" title="上一週">‹</button>
       <div class="lbl" id="weekLbl"></div>
       <button onclick="App.weekShift(1)" title="下一週">›</button>
-      <button class="btn btn-s btn-sm" style="margin-left:10px" onclick="App.weekShift(0,true)">回到本週</button>
+      <input type="date" class="wk-date" id="wk-date" onchange="App.gotoWeek(this.value)" title="選日期直接跳到該週" style="margin-left:10px">
+      <button class="btn btn-s btn-sm" onclick="App.weekShift(0,true)">回到本週</button>
     </div>
     <div class="sg-scroll"><div class="sg" id="sgrid"></div></div>
       </div>
@@ -549,6 +556,7 @@ const App = {
   matchQ(w){ if(!this.state.q) return true; const s=this.state.q.toLowerCase(); return [w.person,w.site,w.title,w.content,w.type,w.result].some(x=>String(x||'').toLowerCase().includes(s)); },
 
   weekShift(n,toToday){ this.state.weekStart = toToday ? this.monday(new Date()) : (()=>{const d=new Date(this.state.weekStart);d.setDate(d.getDate()+n*7);return d;})(); this.renderGrid(); },
+  gotoWeek(v){ if(!v) return; const d=new Date(v); if(isNaN(d)) return; this.state.weekStart=this.monday(d); this.renderGrid(); },
 
   // ── 週班表 ──
   renderGrid(){
@@ -556,6 +564,7 @@ const App = {
     const days=[]; for(let i=0;i<7;i++){ const d=new Date(this.state.weekStart); d.setDate(d.getDate()+i); days.push(d); }
     const todayIso=this.iso(new Date());
     document.getElementById('weekLbl').textContent=`${days[0].getFullYear()} 年 ${days[0].getMonth()+1}/${days[0].getDate()} － ${days[6].getMonth()+1}/${days[6].getDate()}`;
+    const _wd=document.getElementById('wk-date'); if(_wd) _wd.value=this.iso(days[0]);
     grid.style.gridTemplateColumns=`110px repeat(7,minmax(122px,1fr))`;
     let h=`<div class="sg-c sg-h sg-name sg-corner">維運人員</div>`;
     days.forEach(d=>{ const di=this.iso(d), we=d.getDay()===0||d.getDay()===6, td=di===todayIso, hol=(typeof HOLIDAYS!=='undefined'&&HOLIDAYS[di])||''; h+=`<div class="sg-c sg-h${we?' we':''}${hol?' hol':''}${td?' today':''}"><div>${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</div>${hol?`<div class="hol-tag">${hol}</div>`:''}</div>`; });
@@ -802,7 +811,7 @@ const App = {
         <div class="fg"><label>維運人員</label>${personField}</div>
         <div class="fg"><label>工作日期</label><input type="date" id="f-date" value="${d}"></div>
       </div>
-      <div class="fg"><label>案場 / 地點</label><select id="f-site" onchange="App.onSiteChange()"><option value="">— 請選擇 —</option>${this.siteOptions('')}</select><input id="f-site-custom" placeholder="輸入臨時地點名稱" style="display:none;margin-top:6px"></div>
+      <div class="fg"><label>案場 / 地點 <span style="color:var(--red)">*</span></label><select id="f-site" onchange="App.onSiteChange()"><option value="">— 請選擇 —</option>${this.siteOptions('')}</select><input id="f-site-custom" placeholder="輸入臨時地點名稱" style="display:none;margin-top:6px"></div>
       <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions('')}</select></div>
       <div class="fg"><label>工作內容</label><div id="ti-list">${this.titleRows([])}</div><button type="button" class="ti-add" onclick="App.addTitleRow()">＋ 新增工作項目</button></div>`;
     document.getElementById('mFoot').innerHTML=`<span></span><div style="display:flex;gap:8px"><button class="btn btn-s" onclick="App.closeModal()">取消</button><button class="btn btn-p" onclick="App.createWo()">建立工單</button></div>`;
@@ -816,8 +825,9 @@ const App = {
     const title=this.readTitle();
     const type=document.getElementById('f-type').value;
     const content='';
+    if(!person){ this.toast('請選擇維運人員'); return; }
     if(!work_date){ this.toast('請選擇工作日期'); return; }
-    if(!site && !title){ this.toast('請至少填寫案場或工作內容'); return; }
+    if(!site){ this.toast('請選擇案場 / 地點'); return; }
     const now=this.nowIso();
     const wo={ id:this.uid(), order_no:this.orderNo(work_date, person), person, site, title, content, work_date, type,
       status:'pending', result:'', created_by:this.state.me||'', created_at:now, updated_at:now };
@@ -838,7 +848,7 @@ const App = {
           <div class="fg"><label>維運人員</label><select id="f-person">${this.techOptions(w.person)}</select></div>
           <div class="fg"><label>工作日期</label><input type="date" id="f-date" value="${w.work_date||''}"></div>
         </div>
-        <div class="fg"><label>案場 / 地點</label><select id="f-site" onchange="App.onSiteChange()"><option value="">—</option>${this.siteOptions(w.site)}</select><input id="f-site-custom" placeholder="輸入臨時地點名稱" style="display:none;margin-top:6px"></div>
+        <div class="fg"><label>案場 / 地點 <span style="color:var(--red)">*</span></label><select id="f-site" onchange="App.onSiteChange()"><option value="">—</option>${this.siteOptions(w.site)}</select><input id="f-site-custom" placeholder="輸入臨時地點名稱" style="display:none;margin-top:6px"></div>
         <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions(w.type)}</select></div>
         <div class="fg"><label>工作內容</label><div id="ti-list">${this.titleRowsFrom(w.title)}</div><button type="button" class="ti-add" onclick="App.addTitleRow()">＋ 新增工作項目</button></div>
         ${w.site==='休假'?'':`<div class="fg"><label>工單狀態</label>
@@ -867,6 +877,9 @@ const App = {
   pickStatus(s){ this._pickStatus=s; ['pending','done','incomplete'].forEach(k=>{ const b=document.getElementById('sb-'+k); if(b) b.classList.toggle('on',s===k); }); },
   saveEdit(){
     const w=this.state.wos.find(x=>x.id===this.state.editId); if(!w) return;
+    if(!document.getElementById('f-person').value){ this.toast('請選擇維運人員'); return; }
+    if(!document.getElementById('f-date').value){ this.toast('請選擇工作日期'); return; }
+    if(!this.readSite()){ this.toast('請選擇案場 / 地點'); return; }
     const oldStatus=w.status||'pending';
     const upd={ ...w,
       person:document.getElementById('f-person').value,
