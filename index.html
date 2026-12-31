@@ -906,7 +906,7 @@ const App = {
   dayShare(w){ if(!w||!w.person||!w.work_date) return 1; return Math.max(1, this.state.wos.filter(x=>x.person===w.person && x.work_date===w.work_date).length); },
   fmtH(h){ const r=Math.round(h*100)/100; return r===Math.round(r)?String(Math.round(r)):String(r); },
   parseWo(w){ const r=String(w.result||''); const m=r.match(/工時\(含車程\)：\s*(\d+(?:\.\d+)?)\s*小時/); const rawH=m?parseFloat(m[1]):null; let note=r; if(m){ note=r.slice(0,m.index)+r.slice(m.index+m[0].length); } note=note.replace(/^[\s\u3000]+|[\s\u3000]+$/g,''); return {note, rawH}; },
-  hoursText(w){ const {rawH}=this.parseWo(w); if(rawH==null) return ''; const n=this.dayShare(w); return `工時：${this.fmtH(8/n)} 小時`+(n>1?`（每日8小時 ÷ 當日${n}筆）`:''); },
+  hoursText(w){ const {rawH}=this.parseWo(w); if(rawH==null) return ''; const n=this.dayShare(w); return `${this.fmtH(8/n)} 小時`; },
   combineResult(w, note){ const {rawH}=this.parseWo(w); note=(note||'').trim(); return rawH!=null ? (note?note+'　':'')+`工時(含車程)：${this.fmtH(rawH)} 小時` : note; },
   dashQuick(which){ const t=new Date(); let s,e;
     if(which==='all'){ document.getElementById('df-start').value=''; document.getElementById('df-end').value=''; this.renderDash(); return; }
