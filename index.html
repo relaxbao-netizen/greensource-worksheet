@@ -470,7 +470,7 @@ const App = {
   logsFor(id){ return this.state.logs.filter(l=>l.order_id===id).sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||'')); },
   statusLabel(s){ return s==='done'?'已執行':(s==='pending'?'待執行':(s==='incomplete'?'未完成':(s||'—'))); },
   statusCls(s){ return (s==='done'||s==='incomplete')?s:'pending'; },
-  statusIcon(s){ return s==='done'?'✓':(s==='incomplete'?'✕':'●'); },
+  statusIcon(s){ return s==='done'?'✓':(s==='incomplete'?'▲':'●'); },
   statusHex(s){ return s==='done'?'#27ae60':(s==='incomplete'?'#c0392b':'#e08a1e'); },
   actionLabel(a){ return {create:'建立',status:'狀態變更',delete:'刪除'}[a]||a; },
   historyHtml(id){
@@ -802,7 +802,7 @@ const App = {
         ${w.site==='休假'?'':`<div class="fg"><label>工單狀態</label>
           <div class="stbtns">
             <button type="button" class="stbtn pending ${(w.status||'pending')==='pending'?'on':''}" id="sb-pending" onclick="App.pickStatus('pending')">● 待執行</button>
-            <button type="button" class="stbtn incomplete ${w.status==='incomplete'?'on':''}" id="sb-incomplete" onclick="App.pickStatus('incomplete')">✕ 未完成</button>
+            <button type="button" class="stbtn incomplete ${w.status==='incomplete'?'on':''}" id="sb-incomplete" onclick="App.pickStatus('incomplete')">▲ 未完成</button>
             <button type="button" class="stbtn done ${w.status==='done'?'on':''}" id="sb-done" onclick="App.pickStatus('done')">✓ 已執行</button>
           </div>
         </div>`}
