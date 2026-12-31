@@ -454,7 +454,9 @@ const App = {
       sb.from(USERS_TABLE).upsert({email:currentUser.email,name:v},{onConflict:'email'}).then(()=>{}).catch(()=>{});
     } },
   setAdmin(v){ this.state.admin=v; localStorage.setItem('ws_admin',v?'1':'0'); this.renderAll(); },
-  canEdit(w){ return this.state.admin || !w || !this.state.me || w.person===this.state.me || w.created_by===this.state.me; },
+  me_(){ return (typeof currentUser!=='undefined' && currentUser && currentUser.email) ? (currentUser.name||'') : ''; },
+  canAddFor(person){ if(this.state.admin) return true; const m=this.me_(); return !!(m && person===m); },
+  canEdit(w){ if(this.state.admin) return true; const m=this.me_(); if(!m||!w) return false; return w.person===m || w.created_by===m; },
 
   // ── 導覽 ──
   go(pg){ this.state.page=pg; document.querySelectorAll('.page').forEach(p=>p.classList.remove('active')); document.getElementById('pg-'+pg).classList.add('active'); document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.pg===pg)); this.renderAll(); },
@@ -483,7 +485,8 @@ const App = {
             ${w.title&&w.site?`<div class="n">${this.esc(w.title)}</div>`:(w.content?`<div class="n">${this.esc(w.content)}</div>`:'')}
             <div class="st">${this.statusIcon(w.status)} ${this.statusLabel(w.status)}</div>
           </div>`).join('');
-        h+=`<div class="sg-c sg-slot${we?' we':''}${td?' today':''}">${cards}<div class="sg-add" onclick="App.openAdd('${di}','${t}')">＋</div></div>`;
+        const addBtn=this.canAddFor(t)?`<div class="sg-add" onclick="App.openAdd('${di}','${t}')">＋</div>`:'';
+        h+=`<div class="sg-c sg-slot${we?' we':''}${td?' today':''}">${cards}${addBtn}</div>`;
       });
     });
     grid.innerHTML=h;
@@ -675,13 +678,17 @@ const App = {
   typeOptions(cur){ return `<option value="">—</option>`+TYPES.map(t=>`<option value="${this.esc(t)}"${t===cur?' selected':''}>${this.esc(t)}</option>`).join(''); },
 
   openAdd(date,person){
+    const mine=this.me_();
+    const forPerson=this.state.admin?(person||mine||''):mine;
+    if(!this.canAddFor(forPerson)){ this.toast(mine?'只能新增自己的工單':'請先登入'); return; }
     this.state.editId=null;
     const d=date||this.iso(new Date());
-    const p=person||this.state.me||'';
+    const p=forPerson;
+    const personField=this.state.admin?`<select id="f-person">${this.techOptions(p)}</select>`:`<input id="f-person" value="${this.esc(p)}" readonly style="background:var(--g-l);cursor:not-allowed">`;
     document.getElementById('mTitle').textContent='新增工單';
     document.getElementById('mBody').innerHTML=`
       <div class="frow">
-        <div class="fg"><label>維運人員</label><select id="f-person">${this.techOptions(p)}</select></div>
+        <div class="fg"><label>維運人員</label>${personField}</div>
         <div class="fg"><label>工作日期</label><input type="date" id="f-date" value="${d}"></div>
       </div>
       <div class="fg"><label>案場 / 地點</label><select id="f-site"><option value="">— 請選擇 —</option>${this.siteOptions('')}</select></div>
@@ -693,6 +700,7 @@ const App = {
   },
   createWo(){
     const person=document.getElementById('f-person').value;
+    if(!this.canAddFor(person)){ this.toast('沒有權限新增此人的工單'); return; }
     const work_date=document.getElementById('f-date').value;
     const site=document.getElementById('f-site').value.trim();
     const title=document.getElementById('f-title').value.trim();
