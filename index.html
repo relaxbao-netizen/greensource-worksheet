@@ -165,7 +165,7 @@ body.modal-open{overflow:hidden;}
 .fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--g);}
 .frow{display:grid;grid-template-columns:1fr 1fr;gap:11px;}
 .inforow{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line2);font-size:13px;}
-.inforow .k{color:var(--t3);} .inforow .v{font-weight:600;text-align:right;}
+.inforow .k{color:var(--t3);} .inforow .v{font-weight:600;text-align:right;white-space:pre-wrap;}
 .stbtns{display:flex;gap:8px;margin-top:6px;}
 .stbtn{flex:1;padding:9px;border-radius:8px;border:2px solid var(--line);font-weight:700;font-size:13px;background:var(--card);color:var(--t2);}
 .stbtn.pending.on{border-color:var(--amber);background:var(--amber-l);color:var(--amber);}
@@ -493,6 +493,8 @@ const App = {
   iso(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; },
   monday(d){ const x=new Date(d); x.setHours(0,0,0,0); const g=x.getDay(); x.setDate(x.getDate()+(g===0?-6:1)-g); return x; },
   esc(s){ return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); },
+  // 工作內容可能多項（多行）：週班表卡片/表格用「、」串成一行顯示
+  tLine(t){ return this.esc(t||'').replace(/\s*\n+\s*/g,'、').replace(/^、|、$/g,''); },
   isDone(w){ return (w.status||'pending')==='done'; },
   uid(){ return (crypto.randomUUID?crypto.randomUUID():('id'+Date.now()+Math.random().toString(36).slice(2,8))); },
   orderNo(dateStr, person, existing){ const ds=dateStr||this.iso(new Date()); const ymd=ds.replace(/-/g,''); const pre=((typeof NAME_EN!=='undefined' && NAME_EN[person])||'WO').replace(/\s+/g,''); const base=existing||this.state.wos||[]; const n=base.filter(w=>w.work_date===ds && w.person===person).length + 1; return `${pre}-${ymd}-${String(n).padStart(2,'0')}`; },
@@ -535,7 +537,7 @@ const App = {
         const items=this.state.wos.filter(w=>w.work_date===di && w.person===t && this.matchQ(w));
         const cards=items.map(w=>{ const leave=w.site==='休假'; return `<div class="wo ${leave?'leave':this.statusCls(w.status)}" onclick="App.openView('${w.id}')">
             <div class="s">${this.esc(w.site||w.title||'工單')}</div>
-            ${w.title&&w.site?`<div class="n">${this.esc(w.title)}</div>`:(w.content?`<div class="n">${this.esc(w.content)}</div>`:'')}
+            ${w.title&&w.site?`<div class="n">${this.tLine(w.title)}</div>`:(w.content?`<div class="n">${this.tLine(w.content)}</div>`:'')}
             ${leave?'':`<div class="st">${this.statusIcon(w.status)} ${this.statusLabel(w.status)}</div>`}
           </div>`; }).join('');
         const addBtn=this.canAddFor(t)?`<div class="sg-add" onclick="App.openAdd('${di}','${t}')">＋</div>`:'';
@@ -761,7 +763,7 @@ const App = {
         <div class="fg"><label>工作日期</label><input type="date" id="f-date" value="${d}"></div>
       </div>
       <div class="fg"><label>案場 / 地點</label><select id="f-site" onchange="App.onSiteChange()"><option value="">— 請選擇 —</option>${this.siteOptions('')}</select><input id="f-site-custom" placeholder="輸入臨時地點名稱" style="display:none;margin-top:6px"></div>
-      <div class="fg"><label>工作內容</label><input id="f-title" placeholder="例：更換推桿、模組清洗、半年檢…" oninput="App.autoType()"></div>
+      <div class="fg"><label>工作內容</label><textarea id="f-title" rows="3" placeholder="例：更換推桿、模組清洗、半年檢…（多項請一行一項）" oninput="App.autoType()" style="resize:vertical"></textarea></div>
       <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions('')}</select></div>`;
     document.getElementById('mFoot').innerHTML=`<span></span><div style="display:flex;gap:8px"><button class="btn btn-s" onclick="App.closeModal()">取消</button><button class="btn btn-p" onclick="App.createWo()">建立工單</button></div>`;
     this.openModal();
@@ -797,7 +799,7 @@ const App = {
           <div class="fg"><label>工作日期</label><input type="date" id="f-date" value="${w.work_date||''}"></div>
         </div>
         <div class="fg"><label>案場 / 地點</label><select id="f-site" onchange="App.onSiteChange()"><option value="">—</option>${this.siteOptions(w.site)}</select><input id="f-site-custom" placeholder="輸入臨時地點名稱" style="display:none;margin-top:6px"></div>
-        <div class="fg"><label>工作內容</label><input id="f-title" value="${this.esc(w.title)}" oninput="App.autoType()"></div>
+        <div class="fg"><label>工作內容</label><textarea id="f-title" rows="3" oninput="App.autoType()" style="resize:vertical">${this.esc(w.title)}</textarea></div>
         <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions(w.type||this.suggestType(w.title))}</select></div>
         ${w.site==='休假'?'':`<div class="fg"><label>工單狀態</label>
           <div class="stbtns">
