@@ -162,6 +162,11 @@ body.modal-open{overflow:hidden;}
 .mf{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;}
 .fg{margin-bottom:13px;} .fg label{display:block;font-size:12px;font-weight:700;color:var(--t2);margin-bottom:5px;}
 .fg input,.fg select,.fg textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:7px;background:var(--card);outline:none;}
+.ti-row{display:flex;gap:6px;align-items:center;margin-bottom:6px;}
+.ti-row .ti-item{flex:1;width:auto;min-width:0;}
+.ti-del{flex:none;width:36px;height:38px;border:1px solid var(--line);background:var(--card);color:var(--t3);border-radius:7px;cursor:pointer;font-size:13px;line-height:1;}
+.ti-del:hover{border-color:var(--red);color:var(--red);}
+.ti-add{display:inline-flex;align-items:center;gap:5px;margin-top:2px;padding:7px 12px;border:1px dashed var(--g);background:var(--g-l);color:var(--g);border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;}
 .fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--g);}
 .frow{display:grid;grid-template-columns:1fr 1fr;gap:11px;}
 .inforow{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line2);font-size:13px;}
@@ -741,8 +746,15 @@ const App = {
     if(/點檢|巡檢|巡視|現勘|查修|檢查|檢測|檢修|監控|空拍|漏水|缺失|查線|報修|量測|會勘|場勘|勘查|測試|PR/.test(t)) return '點檢';
     if(/更換|維修|修剪|修補|修復|改善|校正|設定|砍樹|遮陰|移位|破片|跳接|優化器|推桿|報廢|清點|送電|安裝|固定|保護套|鋪設|補漆|除鏽|打平|斷開|拆除|修整|貼片|標籤|圍籬|清理|除草|鋸樹|矽利康|風扇|散熱|MPPT|修改|修正|調整/.test(t)) return '更換維修';
     return ''; },
-  // 輸入工作內容時，類型若還空白就自動帶入建議值（使用者已選則不覆蓋）
-  autoType(){ const ti=document.getElementById('f-title'), ty=document.getElementById('f-type'); if(!ti||!ty||ty.value) return; const s=this.suggestType(ti.value); if(s) ty.value=s; },
+  // 工作內容＝可逐項新增的清單（每項一格）
+  titleRowHtml(v){ return `<div class="ti-row"><input class="ti-item" value="${this.esc(v||'')}" oninput="App.autoType()" placeholder="工作項目…"><button type="button" class="ti-del" onclick="App.delTitleRow(this)" title="刪除此項">✕</button></div>`; },
+  titleRows(items){ const arr=(items&&items.length)?items:['']; return arr.map(v=>this.titleRowHtml(v)).join(''); },
+  titleRowsFrom(title){ return this.titleRows(String(title||'').split('\n').map(s=>s.trim()).filter(Boolean)); },
+  addTitleRow(){ const list=document.getElementById('ti-list'); if(!list) return; list.insertAdjacentHTML('beforeend', this.titleRowHtml('')); const ins=list.querySelectorAll('.ti-item'); ins[ins.length-1].focus(); },
+  delTitleRow(btn){ const list=document.getElementById('ti-list'); const row=btn.closest('.ti-row'); if(row) row.remove(); if(list && !list.querySelector('.ti-row')) list.insertAdjacentHTML('beforeend', this.titleRowHtml('')); },
+  readTitle(){ return [...document.querySelectorAll('#ti-list .ti-item')].map(i=>i.value.trim()).filter(Boolean).join('\n'); },
+  // 輸入工作項目時，類型若還空白就自動帶入建議值（使用者已選則不覆蓋）
+  autoType(){ const ty=document.getElementById('f-type'); if(!ty||ty.value) return; const s=this.suggestType(this.readTitle()); if(s) ty.value=s; },
   // 案場下拉選「臨時地點（自行輸入）」時顯示輸入框
   onSiteChange(){ const sel=document.getElementById('f-site'), c=document.getElementById('f-site-custom'); if(!sel||!c) return; const on=sel.value==='__custom__'; c.style.display=on?'block':'none'; if(on) c.focus(); },
   // 讀取案場值：臨時地點取自行輸入框
@@ -763,7 +775,7 @@ const App = {
         <div class="fg"><label>工作日期</label><input type="date" id="f-date" value="${d}"></div>
       </div>
       <div class="fg"><label>案場 / 地點</label><select id="f-site" onchange="App.onSiteChange()"><option value="">— 請選擇 —</option>${this.siteOptions('')}</select><input id="f-site-custom" placeholder="輸入臨時地點名稱" style="display:none;margin-top:6px"></div>
-      <div class="fg"><label>工作內容</label><textarea id="f-title" rows="3" placeholder="例：更換推桿、模組清洗、半年檢…（多項請一行一項）" oninput="App.autoType()" style="resize:vertical"></textarea></div>
+      <div class="fg"><label>工作內容</label><div id="ti-list">${this.titleRows([])}</div><button type="button" class="ti-add" onclick="App.addTitleRow()">＋ 新增工作項目</button></div>
       <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions('')}</select></div>`;
     document.getElementById('mFoot').innerHTML=`<span></span><div style="display:flex;gap:8px"><button class="btn btn-s" onclick="App.closeModal()">取消</button><button class="btn btn-p" onclick="App.createWo()">建立工單</button></div>`;
     this.openModal();
@@ -773,7 +785,7 @@ const App = {
     if(!this.canAddFor(person)){ this.toast('沒有權限新增此人的工單'); return; }
     const work_date=document.getElementById('f-date').value;
     const site=this.readSite();
-    const title=document.getElementById('f-title').value.trim();
+    const title=this.readTitle();
     const type=document.getElementById('f-type').value || this.suggestType(title);
     const content='';
     if(!work_date){ this.toast('請選擇工作日期'); return; }
@@ -799,7 +811,7 @@ const App = {
           <div class="fg"><label>工作日期</label><input type="date" id="f-date" value="${w.work_date||''}"></div>
         </div>
         <div class="fg"><label>案場 / 地點</label><select id="f-site" onchange="App.onSiteChange()"><option value="">—</option>${this.siteOptions(w.site)}</select><input id="f-site-custom" placeholder="輸入臨時地點名稱" style="display:none;margin-top:6px"></div>
-        <div class="fg"><label>工作內容</label><textarea id="f-title" rows="3" oninput="App.autoType()" style="resize:vertical">${this.esc(w.title)}</textarea></div>
+        <div class="fg"><label>工作內容</label><div id="ti-list">${this.titleRowsFrom(w.title)}</div><button type="button" class="ti-add" onclick="App.addTitleRow()">＋ 新增工作項目</button></div>
         <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions(w.type||this.suggestType(w.title))}</select></div>
         ${w.site==='休假'?'':`<div class="fg"><label>工單狀態</label>
           <div class="stbtns">
@@ -832,8 +844,8 @@ const App = {
       person:document.getElementById('f-person').value,
       work_date:document.getElementById('f-date').value,
       site:this.readSite(),
-      title:document.getElementById('f-title').value.trim(),
-      type:document.getElementById('f-type').value || this.suggestType(document.getElementById('f-title').value),
+      title:this.readTitle(),
+      type:document.getElementById('f-type').value || this.suggestType(this.readTitle()),
       status:this._pickStatus||'pending',
       result:this.combineResult(w,document.getElementById('f-result').value),
       updated_at:this.nowIso() };
