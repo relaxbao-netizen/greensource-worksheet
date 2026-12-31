@@ -325,6 +325,8 @@ const sb = (window.supabase && SUPABASE_URL)
 
 // 真實技師名單
 const TECHS = ['許白龍','葉祐君','楊宗衛','李汎鎧','鍾璧堯','張哲弦'];
+// 技師英文名（工單編號前綴用；去空白）
+const NAME_EN = {'許白龍':'Pailung','葉祐君':'Mike','楊宗衛':'EricY','李汎鎧':'Danny','鍾璧堯':'Leon','張哲弦':'Ethan'};
 // 真實案場 + 非案場排班項目
 const SITES = [
   '東培龍潭','大量科技','觀音二廠','湖口廠','板橋果菜市場','花蓮-聖若瑟','花蓮-保祿',
@@ -490,7 +492,7 @@ const App = {
   esc(s){ return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); },
   isDone(w){ return (w.status||'pending')==='done'; },
   uid(){ return (crypto.randomUUID?crypto.randomUUID():('id'+Date.now()+Math.random().toString(36).slice(2,8))); },
-  orderNo(dateStr, existing){ const ds=dateStr||this.iso(new Date()); const ymd=ds.replace(/-/g,''); const base=existing||this.state.wos||[]; const n=base.filter(w=>w.work_date===ds).length + 1; return `WO-${ymd}-${String(n).padStart(2,'0')}`; },
+  orderNo(dateStr, person, existing){ const ds=dateStr||this.iso(new Date()); const ymd=ds.replace(/-/g,''); const pre=((typeof NAME_EN!=='undefined' && NAME_EN[person])||'WO').replace(/\s+/g,''); const base=existing||this.state.wos||[]; const n=base.filter(w=>w.work_date===ds && w.person===person).length + 1; return `${pre}-${ymd}-${String(n).padStart(2,'0')}`; },
   nowIso(){ return new Date().toISOString(); },
   fmtTime(t){ if(!t) return '—'; const d=new Date(t); if(isNaN(d)) return t; const p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; },
   fillSelect(id,arr,allLabel){ const el=document.getElementById(id); if(!el)return; el.innerHTML=`<option value="">${allLabel}</option>`+arr.map(x=>`<option value="${this.esc(x)}">${this.esc(x)}</option>`).join(''); },
@@ -756,7 +758,7 @@ const App = {
     if(!work_date){ this.toast('請選擇工作日期'); return; }
     if(!site && !title){ this.toast('請至少填寫案場或工作內容'); return; }
     const now=this.nowIso();
-    const wo={ id:this.uid(), order_no:this.orderNo(work_date), person, site, title, content, work_date, type,
+    const wo={ id:this.uid(), order_no:this.orderNo(work_date, person), person, site, title, content, work_date, type,
       status:'pending', result:'', created_by:this.state.me||'', created_at:now, updated_at:now };
     this.save(wo,true);
     this.addLog(wo,'create',null,'pending');
@@ -868,7 +870,7 @@ const App = {
           const date=`${year}-${String(m).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
           const key=`${site}|${date}|${type}`;
           if(exist.has(key)) return; exist.add(key);
-          add.push({ id:this.uid(), order_no:this.orderNo(date, this.state.wos.concat(add)), person, site, title:type,
+          add.push({ id:this.uid(), order_no:this.orderNo(date, person, this.state.wos.concat(add)), person, site, title:type,
             content:'年度計畫例行工作', work_date:date, type, status:'pending', result:'',
             created_by:'年度計畫', created_at:now, updated_at:now });
         });
