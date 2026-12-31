@@ -87,6 +87,7 @@ a{color:inherit;}
 .wo.done{border-left-color:var(--green);background:var(--green-l);}
 .wo.pending{border-left-color:var(--amber);background:var(--amber-l);}
 .wo.incomplete{border-left-color:var(--red);background:var(--red-l);}
+.wo.leave{border-left-color:#9aa6a0;background:#eef1ef;color:var(--t2);}
 .wo .s{font-weight:700;color:var(--t1);line-height:1.25;}
 .wo .n{color:var(--t2);font-size:11px;margin-top:1px;}
 .wo .st{font-size:10px;font-weight:700;margin-top:2px;display:inline-block;}
@@ -532,11 +533,11 @@ const App = {
       days.forEach(d=>{
         const di=this.iso(d), we=d.getDay()===0||d.getDay()===6, td=di===todayIso;
         const items=this.state.wos.filter(w=>w.work_date===di && w.person===t && this.matchQ(w));
-        const cards=items.map(w=>`<div class="wo ${this.statusCls(w.status)}" onclick="App.openView('${w.id}')">
+        const cards=items.map(w=>{ const leave=w.site==='休假'; return `<div class="wo ${leave?'leave':this.statusCls(w.status)}" onclick="App.openView('${w.id}')">
             <div class="s">${this.esc(w.site||w.title||'工單')}</div>
             ${w.title&&w.site?`<div class="n">${this.esc(w.title)}</div>`:(w.content?`<div class="n">${this.esc(w.content)}</div>`:'')}
-            <div class="st">${this.statusIcon(w.status)} ${this.statusLabel(w.status)}</div>
-          </div>`).join('');
+            ${leave?'':`<div class="st">${this.statusIcon(w.status)} ${this.statusLabel(w.status)}</div>`}
+          </div>`; }).join('');
         const addBtn=this.canAddFor(t)?`<div class="sg-add" onclick="App.openAdd('${di}','${t}')">＋</div>`:'';
         h+=`<div class="sg-c sg-slot${we?' we':''}${td?' today':''}">${cards}${addBtn}</div>`;
       });
@@ -552,7 +553,7 @@ const App = {
   setOrdFilter(f){ this.state.ordFilter=f; this.renderOrdTabs(); this.renderOrders(); },
   getOrdFiltered(){
     const p=document.getElementById('of-person').value, s=document.getElementById('of-site').value, ty=document.getElementById('of-type').value;
-    let list=this.state.wos.filter(w=>this.matchQ(w));
+    let list=this.state.wos.filter(w=>this.matchQ(w) && w.site!=='休假');
     if(this.state.ordFilter!=='all') list=list.filter(w=>(w.status||'pending')===this.state.ordFilter);
     if(p) list=list.filter(w=>w.person===p);
     if(s) list=list.filter(w=>w.site===s);
@@ -798,13 +799,13 @@ const App = {
         <div class="fg"><label>案場 / 地點</label><select id="f-site" onchange="App.onSiteChange()"><option value="">—</option>${this.siteOptions(w.site)}</select><input id="f-site-custom" placeholder="輸入臨時地點名稱" style="display:none;margin-top:6px"></div>
         <div class="fg"><label>工作內容</label><input id="f-title" value="${this.esc(w.title)}" oninput="App.autoType()"></div>
         <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions(w.type||this.suggestType(w.title))}</select></div>
-        <div class="fg"><label>工單狀態</label>
+        ${w.site==='休假'?'':`<div class="fg"><label>工單狀態</label>
           <div class="stbtns">
             <button type="button" class="stbtn pending ${(w.status||'pending')==='pending'?'on':''}" id="sb-pending" onclick="App.pickStatus('pending')">● 待執行</button>
             <button type="button" class="stbtn incomplete ${w.status==='incomplete'?'on':''}" id="sb-incomplete" onclick="App.pickStatus('incomplete')">✕ 未完成</button>
             <button type="button" class="stbtn done ${w.status==='done'?'on':''}" id="sb-done" onclick="App.pickStatus('done')">✓ 已執行</button>
           </div>
-        </div>
+        </div>`}
         ${this.parseWo(w).rawH!=null?`<div class="fg"><label>工時</label><input value="${this.esc(this.hoursText(w))}" readonly style="background:var(--g-l);cursor:not-allowed"></div>`:''}
         <div class="fg"><label>執行備註 / 結果</label><textarea id="f-result" rows="1" placeholder="完成時填寫執行結果或相關說明">${this.esc(this.parseWo(w).note)}</textarea></div>
         <div class="inforow"><span class="k">最後更新</span><span class="v">${this.fmtTime(w.updated_at||w.created_at)}</span></div>`;
@@ -813,7 +814,7 @@ const App = {
       this._pickStatus=w.status||'pending';
     } else {
       const _pw=this.parseWo(w);
-      const rows=[['工單編號',w.order_no],['維運人員',w.person],['工作日期',w.work_date],['案場',w.site],['工作內容',w.title||'—'],['工作類型',w.type],['狀態',this.statusLabel(w.status)],['執行備註',_pw.note||'—'],...(_pw.rawH!=null?[['工時',this.hoursText(w)]]:[]),['最後更新',this.fmtTime(w.updated_at||w.created_at)]];
+      const rows=[['工單編號',w.order_no],['維運人員',w.person],['工作日期',w.work_date],['案場',w.site],['工作內容',w.title||'—'],['工作類型',w.type],...(w.site==='休假'?[]:[['狀態',this.statusLabel(w.status)]]),['執行備註',_pw.note||'—'],...(_pw.rawH!=null?[['工時',this.hoursText(w)]]:[]),['最後更新',this.fmtTime(w.updated_at||w.created_at)]];
       document.getElementById('mBody').innerHTML=rows.map(([k,v])=>`<div class="inforow"><span class="k">${k}</span><span class="v">${this.esc(v||'—')}</span></div>`).join('')
         +`<div class="hint" style="margin-top:12px">只有本人、建立者或管理者可編輯此工單。右上角切換「管理者」或把「我是」設為此技師即可編輯。</div>`
         + this.historyHtml(id);
@@ -921,7 +922,7 @@ const App = {
   // ── 統計儀表板 ──
   woHours(w){ const m=String(w.result||'').match(/工時[^0-9]*(\d+(?:\.\d+)?)/); return m?parseFloat(m[1]):0; },
   normSiteName(s){ s=(s||'').trim(); return (typeof SITE_ALIAS!=='undefined' && SITE_ALIAS[s])||s||'—'; },
-  dayShare(w){ if(!w||!w.person||!w.work_date) return 1; return Math.max(1, this.state.wos.filter(x=>x.person===w.person && x.work_date===w.work_date).length); },
+  dayShare(w){ if(!w||!w.person||!w.work_date) return 1; return Math.max(1, this.state.wos.filter(x=>x.person===w.person && x.work_date===w.work_date && x.site!=='休假').length); },
   fmtH(h){ const r=Math.round(h*100)/100; return r===Math.round(r)?String(Math.round(r)):String(r); },
   // 網站圖示（favicon）用綠源 logo：沿用 topbar 已內嵌的 logo base64，不重複貼
   setFavicon(){ try{ const lg=document.querySelector('.logo-img'); if(!lg||!lg.src) return; document.querySelectorAll("link[rel~='icon']").forEach(e=>e.remove()); const l=document.createElement('link'); l.rel='icon'; l.href=lg.src; document.head.appendChild(l); }catch(e){} },
@@ -952,7 +953,7 @@ const App = {
     if(sIn&&eIn&&!sIn.value&&!eIn.value&&!this._dashInit){ const t=new Date(); sIn.value=this.iso(new Date(t.getFullYear(),0,1)); eIn.value=this.iso(new Date(t.getFullYear(),11,31)); }
     this._dashInit=true;
     const start=sIn?sIn.value:'', end=eIn?eIn.value:'';
-    const list=this.state.wos.filter(w=>{ if(!w.work_date) return false; if(start&&w.work_date<start) return false; if(end&&w.work_date>end) return false; return true; });
+    const list=this.state.wos.filter(w=>{ if(!w.work_date) return false; if(w.site==='休假') return false; if(start&&w.work_date<start) return false; if(end&&w.work_date>end) return false; return true; });
     // 同一人同一天有多筆行程時，工時平均分攤（2筆各除2、3筆各除3…）
     const dayCnt={}; list.forEach(w=>{ const k=(w.person||'')+'|'+w.work_date; dayCnt[k]=(dayCnt[k]||0)+1; });
     const adjH=w=>{ const k=(w.person||'')+'|'+w.work_date; return 8/(dayCnt[k]||1); };
@@ -1003,6 +1004,7 @@ const App = {
     const start=g('rf-start'),end=g('rf-end'),person=g('rf-person'),status=g('rf-status'),site=g('rf-site'),type=g('rf-type');
     let list=this.state.wos.filter(w=>{
       if(!w.work_date) return false;
+      if(w.site==='休假') return false;
       if(start && w.work_date<start) return false;
       if(end && w.work_date>end) return false;
       if(person && w.person!==person) return false;
