@@ -687,7 +687,7 @@ const App = {
       <div class="fg"><label>案場 / 地點</label><select id="f-site"><option value="">— 請選擇 —</option>${this.siteOptions('')}</select></div>
       <div class="fg"><label>工單名稱</label><input id="f-title" placeholder="例：更換推桿、模組清洗、半年檢…"></div>
       <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions('')}</select></div>
-      <div class="fg"><label>工作內容</label><textarea id="f-content" rows="3" placeholder="詳細工作事項（可留空）"></textarea></div>`;
+      <div class="fg"><label>工作內容</label><textarea id="f-content" rows="1" placeholder="詳細工作事項（可留空）"></textarea></div>`;
     document.getElementById('mFoot').innerHTML=`<span></span><div style="display:flex;gap:8px"><button class="btn btn-s" onclick="App.closeModal()">取消</button><button class="btn btn-p" onclick="App.createWo()">建立工單</button></div>`;
     this.openModal();
   },
@@ -723,7 +723,7 @@ const App = {
         <div class="fg"><label>案場 / 地點</label><select id="f-site"><option value="">—</option>${this.siteOptions(w.site)}</select></div>
         <div class="fg"><label>工單名稱</label><input id="f-title" value="${this.esc(w.title)}"></div>
         <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions(w.type)}</select></div>
-        <div class="fg"><label>工作內容</label><textarea id="f-content" rows="2">${this.esc(w.content)}</textarea></div>
+        <div class="fg"><label>工作內容</label><textarea id="f-content" rows="1">${this.esc(w.content)}</textarea></div>
         <div class="fg"><label>工單狀態</label>
           <div class="stbtns">
             <button type="button" class="stbtn pending ${(w.status||'pending')==='pending'?'on':''}" id="sb-pending" onclick="App.pickStatus('pending')">● 待執行</button>
@@ -731,7 +731,7 @@ const App = {
             <button type="button" class="stbtn done ${w.status==='done'?'on':''}" id="sb-done" onclick="App.pickStatus('done')">✓ 已執行</button>
           </div>
         </div>
-        <div class="fg"><label>執行備註 / 結果</label><textarea id="f-result" rows="2" placeholder="完成時填寫執行結果或相關說明">${this.esc(w.result)}</textarea></div>
+        <div class="fg"><label>執行備註 / 結果</label><textarea id="f-result" rows="1" placeholder="完成時填寫執行結果或相關說明">${this.esc(w.result)}</textarea></div>
         <div class="inforow"><span class="k">最後更新</span><span class="v">${this.fmtTime(w.updated_at||w.created_at)}</span></div>`;
       document.getElementById('mBody').insertAdjacentHTML('beforeend', this.historyHtml(id));
       document.getElementById('mFoot').innerHTML=`<button class="btn btn-red" onclick="App.deleteWo()">刪除</button><div style="display:flex;gap:8px"><button class="btn btn-s" onclick="App.closeModal()">取消</button><button class="btn btn-p" onclick="App.saveEdit()">儲存</button></div>`;
