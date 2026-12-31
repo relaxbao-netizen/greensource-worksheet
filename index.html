@@ -728,6 +728,18 @@ const App = {
   },
   techOptions(cur){ return `<option value="">— 待指定 —</option>`+TECHS.map(t=>`<option value="${t}"${t===cur?' selected':''}>${t}</option>`).join(''); },
   typeOptions(cur){ return `<option value="">—</option>`+TYPES.map(t=>`<option value="${this.esc(t)}"${t===cur?' selected':''}>${this.esc(t)}</option>`).join(''); },
+  // 依工作內容關鍵字建議工作類型（與 classify_types.sql 規則一致）；無法判斷回空字串，不硬塞「其他」
+  suggestType(title){ const t=String(title||'');
+    if(/熱顯|熱像/.test(t)) return '熱顯像檢測';
+    if(/高壓/.test(t)) return '高壓檢';
+    if(/洗板|洗版|清洗|沖洗/.test(t)) return '洗板';
+    if(/緊急|故障|跳脫|停機|燒毀|起火|搶修/.test(t)) return '緊急維修';
+    if(/半年檢|年檢|定期|保養/.test(t)) return '定期保養';
+    if(/點檢|巡檢|巡視|現勘|查修|檢查|檢測|檢修|監控|空拍|漏水|缺失|查線|報修|量測|會勘|場勘|勘查|測試|PR/.test(t)) return '點檢';
+    if(/更換|維修|修剪|修補|修復|改善|校正|設定|砍樹|遮陰|移位|破片|跳接|優化器|推桿|報廢|清點|送電|安裝|固定|保護套|鋪設|補漆|除鏽|打平|斷開|拆除|修整|貼片|標籤|圍籬|清理|除草|鋸樹|矽利康|風扇|散熱|MPPT|修改|修正|調整/.test(t)) return '更換維修';
+    return ''; },
+  // 輸入工作內容時，類型若還空白就自動帶入建議值（使用者已選則不覆蓋）
+  autoType(){ const ti=document.getElementById('f-title'), ty=document.getElementById('f-type'); if(!ti||!ty||ty.value) return; const s=this.suggestType(ti.value); if(s) ty.value=s; },
 
   openAdd(date,person){
     const mine=this.me_();
@@ -744,7 +756,7 @@ const App = {
         <div class="fg"><label>工作日期</label><input type="date" id="f-date" value="${d}"></div>
       </div>
       <div class="fg"><label>案場 / 地點</label><select id="f-site"><option value="">— 請選擇 —</option>${this.siteOptions('')}</select></div>
-      <div class="fg"><label>工作內容</label><input id="f-title" placeholder="例：更換推桿、模組清洗、半年檢…"></div>
+      <div class="fg"><label>工作內容</label><input id="f-title" placeholder="例：更換推桿、模組清洗、半年檢…" oninput="App.autoType()"></div>
       <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions('')}</select></div>`;
     document.getElementById('mFoot').innerHTML=`<span></span><div style="display:flex;gap:8px"><button class="btn btn-s" onclick="App.closeModal()">取消</button><button class="btn btn-p" onclick="App.createWo()">建立工單</button></div>`;
     this.openModal();
@@ -755,7 +767,7 @@ const App = {
     const work_date=document.getElementById('f-date').value;
     const site=document.getElementById('f-site').value.trim();
     const title=document.getElementById('f-title').value.trim();
-    const type=document.getElementById('f-type').value;
+    const type=document.getElementById('f-type').value || this.suggestType(title);
     const content='';
     if(!work_date){ this.toast('請選擇工作日期'); return; }
     if(!site && !title){ this.toast('請至少填寫案場或工作內容'); return; }
@@ -780,8 +792,8 @@ const App = {
           <div class="fg"><label>工作日期</label><input type="date" id="f-date" value="${w.work_date||''}"></div>
         </div>
         <div class="fg"><label>案場 / 地點</label><select id="f-site"><option value="">—</option>${this.siteOptions(w.site)}</select></div>
-        <div class="fg"><label>工作內容</label><input id="f-title" value="${this.esc(w.title)}"></div>
-        <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions(w.type)}</select></div>
+        <div class="fg"><label>工作內容</label><input id="f-title" value="${this.esc(w.title)}" oninput="App.autoType()"></div>
+        <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions(w.type||this.suggestType(w.title))}</select></div>
         <div class="fg"><label>工單狀態</label>
           <div class="stbtns">
             <button type="button" class="stbtn pending ${(w.status||'pending')==='pending'?'on':''}" id="sb-pending" onclick="App.pickStatus('pending')">● 待執行</button>
@@ -814,7 +826,7 @@ const App = {
       work_date:document.getElementById('f-date').value,
       site:document.getElementById('f-site').value.trim(),
       title:document.getElementById('f-title').value.trim(),
-      type:document.getElementById('f-type').value,
+      type:document.getElementById('f-type').value || this.suggestType(document.getElementById('f-title').value),
       status:this._pickStatus||'pending',
       result:this.combineResult(w,document.getElementById('f-result').value),
       updated_at:this.nowIso() };
