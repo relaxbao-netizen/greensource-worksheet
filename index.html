@@ -786,7 +786,7 @@ const App = {
             <button type="button" class="stbtn done ${w.status==='done'?'on':''}" id="sb-done" onclick="App.pickStatus('done')">✓ 已執行</button>
           </div>
         </div>
-        ${this.parseWo(w).rawH!=null?`<div class="fg"><label>工時</label><input value="${this.esc(this.hoursText(w))}" readonly style="background:var(--g-l);cursor:not-allowed">${this.dayShare(w)>1?`<div class="hint" style="margin-top:4px">原始 ${this.fmtH(this.parseWo(w).rawH)} 小時 ÷ 當日 ${this.dayShare(w)} 筆</div>`:''}</div>`:''}
+        ${this.parseWo(w).rawH!=null?`<div class="fg"><label>工時</label><input value="${this.esc(this.hoursText(w))}" readonly style="background:var(--g-l);cursor:not-allowed"></div>`:''}
         <div class="fg"><label>執行備註 / 結果</label><textarea id="f-result" rows="1" placeholder="完成時填寫執行結果或相關說明">${this.esc(this.parseWo(w).note)}</textarea></div>
         <div class="inforow"><span class="k">最後更新</span><span class="v">${this.fmtTime(w.updated_at||w.created_at)}</span></div>`;
       document.getElementById('mBody').insertAdjacentHTML('beforeend', this.historyHtml(id));
@@ -906,7 +906,7 @@ const App = {
   dayShare(w){ if(!w||!w.person||!w.work_date) return 1; return Math.max(1, this.state.wos.filter(x=>x.person===w.person && x.work_date===w.work_date).length); },
   fmtH(h){ const r=Math.round(h*100)/100; return r===Math.round(r)?String(Math.round(r)):String(r); },
   parseWo(w){ const r=String(w.result||''); const m=r.match(/工時\(含車程\)：\s*(\d+(?:\.\d+)?)\s*小時/); const rawH=m?parseFloat(m[1]):null; let note=r; if(m){ note=r.slice(0,m.index)+r.slice(m.index+m[0].length); } note=note.replace(/^[\s\u3000]+|[\s\u3000]+$/g,''); return {note, rawH}; },
-  hoursText(w){ const {rawH}=this.parseWo(w); if(rawH==null) return ''; const n=this.dayShare(w); return `工時(含車程)：${this.fmtH(rawH/n)} 小時`+(n>1?`（當日${n}筆分攤）`:''); },
+  hoursText(w){ const {rawH}=this.parseWo(w); if(rawH==null) return ''; const n=this.dayShare(w); return `工時：${this.fmtH(8/n)} 小時`+(n>1?`（每日8小時 ÷ 當日${n}筆）`:''); },
   combineResult(w, note){ const {rawH}=this.parseWo(w); note=(note||'').trim(); return rawH!=null ? (note?note+'　':'')+`工時(含車程)：${this.fmtH(rawH)} 小時` : note; },
   dashQuick(which){ const t=new Date(); let s,e;
     if(which==='all'){ document.getElementById('df-start').value=''; document.getElementById('df-end').value=''; this.renderDash(); return; }
@@ -922,7 +922,7 @@ const App = {
     const list=this.state.wos.filter(w=>{ if(!w.work_date) return false; if(start&&w.work_date<start) return false; if(end&&w.work_date>end) return false; return true; });
     // 同一人同一天有多筆行程時，工時平均分攤（2筆各除2、3筆各除3…）
     const dayCnt={}; list.forEach(w=>{ const k=(w.person||'')+'|'+w.work_date; dayCnt[k]=(dayCnt[k]||0)+1; });
-    const adjH=w=>{ const k=(w.person||'')+'|'+w.work_date; return this.woHours(w)/(dayCnt[k]||1); };
+    const adjH=w=>{ const k=(w.person||'')+'|'+w.work_date; return 8/(dayCnt[k]||1); };
     const total=list.length;
     const done=list.filter(w=>this.isDone(w)).length;
     const incomplete=list.filter(w=>(w.status||'pending')==='incomplete').length;
