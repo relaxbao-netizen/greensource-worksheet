@@ -335,6 +335,8 @@ const SITES = [
 ];
 const NON_SITE = ['辦公室','休假'];
 const TYPES = ['點檢','洗板','高壓檢','定期保養','熱顯像檢測','更換維修','緊急維修','其他'];
+// 同義案場對照（同一案場不同寫法／錯字，統計時歸併；工單原始資料不動）
+const SITE_ALIAS = {'萬隆造紙':'萬隆紙業','NXP':'恩智浦','元長鄉':'雲林元長鄉','禾豐':'禾蘴機械'};
 const WD = ['日','一','二','三','四','五','六'];
 
 // 年度維運計畫表（來源：全案場年度計畫表）— [區域,客戶,案場,容量,主負責人,{月:[代碼]}]
@@ -898,6 +900,7 @@ const App = {
 
   // ── 統計儀表板 ──
   woHours(w){ const m=String(w.result||'').match(/工時[^0-9]*(\d+(?:\.\d+)?)/); return m?parseFloat(m[1]):0; },
+  normSiteName(s){ s=(s||'').trim(); return (typeof SITE_ALIAS!=='undefined' && SITE_ALIAS[s])||s||'—'; },
   dashQuick(which){ const t=new Date(); let s,e;
     if(which==='all'){ document.getElementById('df-start').value=''; document.getElementById('df-end').value=''; this.renderDash(); return; }
     if(which==='thisYear'){ s=new Date(t.getFullYear(),0,1); e=new Date(t.getFullYear(),11,31); }
@@ -916,11 +919,11 @@ const App = {
     const pending=total-done-incomplete;
     const rate=total?Math.round(done/total*100):0;
     const totalHours=list.reduce((a,w)=>a+this.woHours(w),0);
-    const sitesN=new Set(list.map(w=>w.site||'—')).size;
+    const sitesN=new Set(list.map(w=>this.normSiteName(w.site))).size;
     const P={}; list.forEach(w=>{ const p=w.person||'（未指定）'; (P[p]=P[p]||{c:0,h:0,done:0}); P[p].c++; P[p].h+=this.woHours(w); if(this.isDone(w))P[p].done++; });
     const people=Object.entries(P).sort((a,b)=>b[1].c-a[1].c);
     const maxPC=Math.max(1,...people.map(x=>x[1].c));
-    const S={}; list.forEach(w=>{ const s=w.site||'—'; (S[s]=S[s]||{c:0,h:0}); S[s].c++; S[s].h+=this.woHours(w); });
+    const S={}; list.forEach(w=>{ const s=this.normSiteName(w.site); (S[s]=S[s]||{c:0,h:0}); S[s].c++; S[s].h+=this.woHours(w); });
     const sites=Object.entries(S).sort((a,b)=>b[1].c-a[1].c).slice(0,10);
     const maxSC=Math.max(1,...sites.map(x=>x[1].c));
     const M={}; list.forEach(w=>{ const m=w.work_date.slice(0,7); M[m]=(M[m]||0)+1; });
