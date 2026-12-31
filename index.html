@@ -913,17 +913,20 @@ const App = {
     this._dashInit=true;
     const start=sIn?sIn.value:'', end=eIn?eIn.value:'';
     const list=this.state.wos.filter(w=>{ if(!w.work_date) return false; if(start&&w.work_date<start) return false; if(end&&w.work_date>end) return false; return true; });
+    // 同一人同一天有多筆行程時，工時平均分攤（2筆各除2、3筆各除3…）
+    const dayCnt={}; list.forEach(w=>{ const k=(w.person||'')+'|'+w.work_date; dayCnt[k]=(dayCnt[k]||0)+1; });
+    const adjH=w=>{ const k=(w.person||'')+'|'+w.work_date; return this.woHours(w)/(dayCnt[k]||1); };
     const total=list.length;
     const done=list.filter(w=>this.isDone(w)).length;
     const incomplete=list.filter(w=>(w.status||'pending')==='incomplete').length;
     const pending=total-done-incomplete;
     const rate=total?Math.round(done/total*100):0;
-    const totalHours=list.reduce((a,w)=>a+this.woHours(w),0);
+    const totalHours=list.reduce((a,w)=>a+adjH(w),0);
     const sitesN=new Set(list.map(w=>this.normSiteName(w.site))).size;
-    const P={}; list.forEach(w=>{ const p=w.person||'（未指定）'; (P[p]=P[p]||{c:0,h:0,done:0}); P[p].c++; P[p].h+=this.woHours(w); if(this.isDone(w))P[p].done++; });
+    const P={}; list.forEach(w=>{ const p=w.person||'（未指定）'; (P[p]=P[p]||{c:0,h:0,done:0}); P[p].c++; P[p].h+=adjH(w); if(this.isDone(w))P[p].done++; });
     const people=Object.entries(P).sort((a,b)=>b[1].c-a[1].c);
     const maxPC=Math.max(1,...people.map(x=>x[1].c));
-    const S={}; list.forEach(w=>{ const s=this.normSiteName(w.site); (S[s]=S[s]||{c:0,h:0}); S[s].c++; S[s].h+=this.woHours(w); });
+    const S={}; list.forEach(w=>{ const s=this.normSiteName(w.site); (S[s]=S[s]||{c:0,h:0}); S[s].c++; S[s].h+=adjH(w); });
     const sites=Object.entries(S).sort((a,b)=>b[1].c-a[1].c).slice(0,10);
     const maxSC=Math.max(1,...sites.map(x=>x[1].c));
     const M={}; list.forEach(w=>{ const m=w.work_date.slice(0,7); M[m]=(M[m]||0)+1; });
