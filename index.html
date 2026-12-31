@@ -771,7 +771,7 @@ const App = {
     if(/更換|維修|修剪|修補|修復|改善|校正|設定|砍樹|遮陰|移位|破片|跳接|優化器|推桿|報廢|清點|送電|安裝|固定|保護套|鋪設|補漆|除鏽|打平|斷開|拆除|修整|貼片|標籤|圍籬|清理|除草|鋸樹|矽利康|風扇|散熱|MPPT|修改|修正|調整/.test(t)) return '更換維修';
     return ''; },
   // 工作內容＝可逐項新增的清單（每項一格）
-  titleRowHtml(v){ return `<div class="ti-row"><input class="ti-item" value="${this.esc(v||'')}" oninput="App.autoType()" placeholder="工作項目…"><button type="button" class="ti-del" onclick="App.delTitleRow(this)" title="刪除此項">✕</button></div>`; },
+  titleRowHtml(v){ return `<div class="ti-row"><input class="ti-item" value="${this.esc(v||'')}" placeholder="工作項目…"><button type="button" class="ti-del" onclick="App.delTitleRow(this)" title="刪除此項">✕</button></div>`; },
   titleRows(items){ const arr=(items&&items.length)?items:['']; return arr.map(v=>this.titleRowHtml(v)).join(''); },
   titleRowsFrom(title){ return this.titleRows(String(title||'').split('\n').map(s=>s.trim()).filter(Boolean)); },
   addTitleRow(){ const list=document.getElementById('ti-list'); if(!list) return; list.insertAdjacentHTML('beforeend', this.titleRowHtml('')); const ins=list.querySelectorAll('.ti-item'); ins[ins.length-1].focus(); },
@@ -799,8 +799,8 @@ const App = {
         <div class="fg"><label>工作日期</label><input type="date" id="f-date" value="${d}"></div>
       </div>
       <div class="fg"><label>案場 / 地點</label><select id="f-site" onchange="App.onSiteChange()"><option value="">— 請選擇 —</option>${this.siteOptions('')}</select><input id="f-site-custom" placeholder="輸入臨時地點名稱" style="display:none;margin-top:6px"></div>
-      <div class="fg"><label>工作內容</label><div id="ti-list">${this.titleRows([])}</div><button type="button" class="ti-add" onclick="App.addTitleRow()">＋ 新增工作項目</button></div>
-      <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions('')}</select></div>`;
+      <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions('')}</select></div>
+      <div class="fg"><label>工作內容</label><div id="ti-list">${this.titleRows([])}</div><button type="button" class="ti-add" onclick="App.addTitleRow()">＋ 新增工作項目</button></div>`;
     document.getElementById('mFoot').innerHTML=`<span></span><div style="display:flex;gap:8px"><button class="btn btn-s" onclick="App.closeModal()">取消</button><button class="btn btn-p" onclick="App.createWo()">建立工單</button></div>`;
     this.openModal();
   },
@@ -810,7 +810,7 @@ const App = {
     const work_date=document.getElementById('f-date').value;
     const site=this.readSite();
     const title=this.readTitle();
-    const type=document.getElementById('f-type').value || this.suggestType(title);
+    const type=document.getElementById('f-type').value;
     const content='';
     if(!work_date){ this.toast('請選擇工作日期'); return; }
     if(!site && !title){ this.toast('請至少填寫案場或工作內容'); return; }
@@ -835,8 +835,8 @@ const App = {
           <div class="fg"><label>工作日期</label><input type="date" id="f-date" value="${w.work_date||''}"></div>
         </div>
         <div class="fg"><label>案場 / 地點</label><select id="f-site" onchange="App.onSiteChange()"><option value="">—</option>${this.siteOptions(w.site)}</select><input id="f-site-custom" placeholder="輸入臨時地點名稱" style="display:none;margin-top:6px"></div>
+        <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions(w.type)}</select></div>
         <div class="fg"><label>工作內容</label><div id="ti-list">${this.titleRowsFrom(w.title)}</div><button type="button" class="ti-add" onclick="App.addTitleRow()">＋ 新增工作項目</button></div>
-        <div class="fg"><label>工作類型</label><select id="f-type">${this.typeOptions(w.type||this.suggestType(w.title))}</select></div>
         ${w.site==='休假'?'':`<div class="fg"><label>工單狀態</label>
           <div class="stbtns">
             <button type="button" class="stbtn pending ${(w.status||'pending')==='pending'?'on':''}" id="sb-pending" onclick="App.pickStatus('pending')">● 待執行</button>
@@ -869,7 +869,7 @@ const App = {
       work_date:document.getElementById('f-date').value,
       site:this.readSite(),
       title:this.readTitle(),
-      type:document.getElementById('f-type').value || this.suggestType(this.readTitle()),
+      type:document.getElementById('f-type').value,
       status:this._pickStatus||'pending',
       result:this.combineResult(w,document.getElementById('f-result').value),
       updated_at:this.nowIso() };
