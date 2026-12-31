@@ -380,6 +380,7 @@ const App = {
   state:{ page:'staff', wos:[], logs:[], sites:[], weekStart:null, ordFilter:'all', q:'', me:'', admin:false, cloud:false, addPrefill:null, editId:null, siteEditId:null },
 
   async init(){
+    this.setFavicon();
     this.state.me = localStorage.getItem('ws_me') || '';
     this.state.admin = false;   // 管理員身分改由 Google 登入決定
     this.state.weekStart = this.monday(new Date());
@@ -905,6 +906,8 @@ const App = {
   normSiteName(s){ s=(s||'').trim(); return (typeof SITE_ALIAS!=='undefined' && SITE_ALIAS[s])||s||'—'; },
   dayShare(w){ if(!w||!w.person||!w.work_date) return 1; return Math.max(1, this.state.wos.filter(x=>x.person===w.person && x.work_date===w.work_date).length); },
   fmtH(h){ const r=Math.round(h*100)/100; return r===Math.round(r)?String(Math.round(r)):String(r); },
+  // 網站圖示（favicon）用綠源 logo：沿用 topbar 已內嵌的 logo base64，不重複貼
+  setFavicon(){ try{ const lg=document.querySelector('.logo-img'); if(!lg||!lg.src) return; document.querySelectorAll("link[rel~='icon']").forEach(e=>e.remove()); const l=document.createElement('link'); l.rel='icon'; l.href=lg.src; document.head.appendChild(l); }catch(e){} },
   // 全站畫面文字的半形括號一律顯示為全形（）：只動文字節點，跳過 script/style/textarea（不碰程式碼與輸入中內容）
   normParens(root){
     const base=root||document.body; if(!base||!document.createTreeWalker) return;
