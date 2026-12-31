@@ -859,7 +859,7 @@ const App = {
           </div>
         </div>`}
         ${this.parseWo(w).rawH!=null?`<div class="fg"><label>工時</label><input value="${this.esc(this.hoursText(w))}" readonly style="background:var(--g-l);cursor:not-allowed"></div>`:''}
-        <div class="fg"><label>執行備註 / 結果</label><textarea id="f-result" rows="1" placeholder="完成時填寫執行結果或相關說明">${this.esc(this.parseWo(w).note)}</textarea></div>
+        <div class="fg"><label>執行備註 / 結果</label><textarea id="f-result" rows="2" placeholder="完成時填寫執行結果或相關說明" style="resize:none">${this.esc(this.parseWo(w).note)}</textarea></div>
         <div class="inforow"><span class="k">最後更新</span><span class="v">${this.fmtTime(w.updated_at||w.created_at)}</span></div>`;
       document.getElementById('mBody').insertAdjacentHTML('beforeend', this.historyHtml(id));
       document.getElementById('mFoot').innerHTML=`<button class="btn btn-red" onclick="App.deleteWo()">刪除</button><div style="display:flex;gap:8px"><button class="btn btn-s" onclick="App.closeModal()">取消</button><button class="btn btn-p" onclick="App.saveEdit()">儲存</button></div>`;
